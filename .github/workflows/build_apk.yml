@@ -1,4 +1,4 @@
-name: Build Flutter APK
+namename: Build Flutter APK
 
 on:
   push:
@@ -15,7 +15,9 @@ jobs:
       - name: Generate Android files & get packages
         run: |
           flutter create .
+          sed -i 's/android:label="[^"]*"/android:label="forexITP"/g' android/app/src/main/AndroidManifest.xml
           flutter pub get
+          dart run flutter_launcher_icons
       - name: Build Debug APK
         run: flutter build apk --debug
       - name: Upload APK
