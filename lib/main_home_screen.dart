@@ -30,6 +30,17 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   double dailyAmount = 0;
   double maxAmount = 0;
 
+  int sizeInt = 0;
+  int targetInt = 0;
+  int dailyInt = 0;
+  int maxInt = 0;
+  int currentBalance = 0;
+  int progressPct = 0;
+  int lossNow = 0;
+  int remaining = 0;
+  int statusLevel = 0;
+  String statusText = 'Add a challenge to start tracking';
+
   String pair = 'EUR/USD';
   String direction = 'Buy';
   String result = 'Win';
@@ -81,7 +92,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         ],
       ),
 
-      // ADD CHALLENGE FORM (#444444 screen)
+      // ADD CHALLENGE FORM (black screen)
 
       body: showAddForm
           ? Container(
@@ -211,8 +222,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       ],
                     ),
                     SizedBox(height: 16),
-
-                    Text('Account size', style: TextStyle(color: Colors.white)),
+                                                            Text('Account size', style: TextStyle(color: Colors.white)),
                     SizedBox(height: 8),
                     Row(
                       children: [
@@ -313,7 +323,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       ],
                     ),
                     SizedBox(height: 16),
-                                        Text('Profit target', style: TextStyle(color: Colors.green)),
+
+                    Text('Profit target', style: TextStyle(color: Colors.green)),
                     SizedBox(height: 8),
                     Row(
                       children: [
@@ -367,8 +378,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       ],
                     ),
                     SizedBox(height: 16),
-
-                    Text('Daily drawdown', style: TextStyle(color: Colors.white)),
+                                                            Text('Daily drawdown', style: TextStyle(color: Colors.white)),
                     SizedBox(height: 8),
                     Row(
                       children: [
@@ -529,8 +539,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       ],
                     ),
                     SizedBox(height: 20),
-
-                    Container(
+                                        Container(
                       width: double.infinity,
                       padding: EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -575,11 +584,37 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         setState(() {
                           savedName = name == '' ? 'My Challenge' : name;
                           savedFirm = firm;
-                          savedAccountSize = accountSize == '' ? '0' : accountSize;
                           savedStartDate = startDate == '' ? '-' : startDate;
-                          savedTargetAmount = '$targetAmount';
-                          savedDailyAmount = '$dailyAmount';
-                          savedMaxAmount = '$maxAmount';
+
+                          sizeInt = sizeNum ~/ 1;
+                          targetInt = (sizeNum * targetPct) ~/ 100;
+                          dailyInt = (sizeNum * dailyPct) ~/ 100;
+                          maxInt = (sizeNum * maxPct) ~/ 100;
+                          savedAccountSize = '$sizeInt';
+                          savedTargetAmount = '$targetInt';
+                          savedDailyAmount = '$dailyInt';
+                          savedMaxAmount = '$maxInt';
+
+                          totalTrades = 0;
+                          wins = 0;
+                          winRate = 0;
+                          totalPL = 0;
+                          plAbs = 0;
+                          plText = '\$0';
+                          trade1 = '';
+                          trade2 = '';
+                          trade3 = '';
+                          trade1Win = true;
+                          trade2Win = true;
+                          trade3Win = true;
+
+                          currentBalance = sizeInt;
+                          progressPct = 0;
+                          lossNow = 0;
+                          remaining = targetInt;
+                          statusLevel = targetInt == 0 ? 0 : 1;
+                          statusText = targetInt == 0 ? 'Choose an account size and profit target' : 'On track';
+
                           showAddForm = false;
                           _selectedIndex = 1;
                         });
@@ -616,7 +651,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 ),
               ),
             )
-                // ADD TRADE FORM (black screen)
+                      // ADD TRADE FORM (black screen)
 
           : showTradeForm
               ? Container(
@@ -709,8 +744,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                           ],
                         ),
                         SizedBox(height: 16),
-
-                        Text('Direction', style: TextStyle(color: Colors.green)),
+                                                Text('Direction', style: TextStyle(color: Colors.green)),
                         SizedBox(height: 8),
                         Row(
                           children: [
@@ -914,12 +948,23 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                               plAbs = totalPL < 0 ? 0 - totalPL : totalPL;
                               plText = totalPL < 0 ? '-\$$plAbs' : '\$$plAbs';
                               winRate = wins * 100 ~/ totalTrades;
+
                               trade3 = trade2;
                               trade3Win = trade2Win;
                               trade2 = trade1;
                               trade2Win = trade1Win;
                               trade1 = result == 'Win' ? '$pair  $direction  +\$$amount' : '$pair  $direction  -\$$amount';
                               trade1Win = result == 'Win';
+
+                              currentBalance = sizeInt + totalPL;
+                              lossNow = totalPL < 0 ? 0 - totalPL : 0;
+                              remaining = targetInt - totalPL;
+                              remaining = remaining < 0 ? 0 : remaining;
+                              progressPct = targetInt == 0 ? 0 : (totalPL < 0 ? 0 : totalPL * 100 ~/ targetInt);
+                              progressPct = progressPct > 100 ? 100 : progressPct;
+                              statusLevel = targetInt == 0 ? 0 : (maxInt > 0 && lossNow >= maxInt ? 3 : (totalPL >= targetInt ? 4 : (maxInt > 0 && lossNow * 100 >= maxInt * 80 ? 2 : 1)));
+                              statusText = statusLevel == 0 ? 'Add a challenge to start tracking' : (statusLevel == 3 ? 'Max loss limit breached' : (statusLevel == 4 ? 'Profit target reached' : (statusLevel == 2 ? 'Close to max loss limit' : 'On track')));
+
                               showTradeForm = false;
                               _selectedIndex = 3;
                             });
@@ -956,7 +1001,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     ),
                   ),
                 )
-                // FIRST TAB: DASHBOARD
+                          // FIRST TAB: DASHBOARD
 
           : _selectedIndex == 0
               ? SingleChildScrollView(
@@ -997,7 +1042,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                   Text('Balance', style: TextStyle(color: Colors.white70)),
                                   SizedBox(height: 5),
                                   Text(
-                                    '\$$savedAccountSize',
+                                    '\$$currentBalance',
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontSize: 22,
@@ -1044,8 +1089,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       ),
 
                       SizedBox(height: 15),
-
-                      Row(
+                                            Row(
                         children: [
                           Expanded(
                             child: Container(
@@ -1128,8 +1172,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     ],
                   ),
                 )
-
-              // SECOND TAB: CHALLENGE
+                              // SECOND TAB: CHALLENGE
 
               : _selectedIndex == 1
                   ? SingleChildScrollView(
@@ -1146,7 +1189,40 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             'Prop firm: $savedFirm  |  Started: $savedStartDate',
                             style: TextStyle(color: Colors.grey),
                           ),
-                          SizedBox(height: 25),
+                          SizedBox(height: 20),
+
+                          Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.black87,
+                              border: Border.all(
+                                color: statusLevel == 3 ? Colors.red : (statusLevel == 2 ? Colors.orange : (statusLevel == 0 ? Colors.grey : Colors.green)),
+                                width: 2,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  statusLevel == 3 ? Icons.warning : (statusLevel == 4 ? Icons.flag : Icons.check_circle),
+                                  color: statusLevel == 3 ? Colors.red : (statusLevel == 2 ? Colors.orange : (statusLevel == 0 ? Colors.grey : Colors.green)),
+                                ),
+                                SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    statusText,
+                                    style: TextStyle(
+                                      color: statusLevel == 3 ? Colors.red : (statusLevel == 2 ? Colors.orange : (statusLevel == 0 ? Colors.grey : Colors.green)),
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          SizedBox(height: 20),
 
                           Container(
                             width: double.infinity,
@@ -1158,10 +1234,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Account Balance', style: TextStyle(color: Colors.white70)),
+                                Text('Current Balance', style: TextStyle(color: Colors.white70)),
                                 SizedBox(height: 8),
                                 Text(
-                                  '\$$savedAccountSize',
+                                  '\$$currentBalance',
                                   style: TextStyle(
                                     color: Colors.green,
                                     fontSize: 30,
@@ -1176,16 +1252,33 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                   style: TextStyle(color: Colors.white, fontSize: 23),
                                 ),
                                 SizedBox(height: 20),
+                                Text('Profit / Loss so far', style: TextStyle(color: Colors.white70)),
+                                SizedBox(height: 8),
+                                Text(
+                                  plText,
+                                  style: TextStyle(
+                                    color: totalPL < 0 ? Colors.red : Colors.green,
+                                    fontSize: 23,
+                                  ),
+                                ),
+                                SizedBox(height: 20),
+                                Text('Remaining to target', style: TextStyle(color: Colors.white70)),
+                                SizedBox(height: 8),
+                                Text(
+                                  '\$$remaining',
+                                  style: TextStyle(color: Colors.white, fontSize: 23),
+                                ),
+                                SizedBox(height: 20),
                                 Text('Challenge Progress', style: TextStyle(color: Colors.white70)),
                                 SizedBox(height: 10),
                                 LinearProgressIndicator(
-                                  value: 0.0,
+                                  value: progressPct / 100,
                                   backgroundColor: Colors.grey,
                                   color: Colors.green,
                                   minHeight: 10,
                                 ),
                                 SizedBox(height: 8),
-                                Text('0% completed', style: TextStyle(color: Colors.green)),
+                                Text('$progressPct% completed', style: TextStyle(color: Colors.green)),
                               ],
                             ),
                           ),
@@ -1207,7 +1300,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                           ListTile(
                             leading: Icon(Icons.error, color: Colors.green),
                             title: Text('Maximum Drawdown'),
-                            subtitle: Text('Overall loss limit: \$$savedMaxAmount'),
+                            subtitle: Text('Used: \$$lossNow of \$$savedMaxAmount'),
                             trailing: Icon(Icons.arrow_forward_ios, size: 16),
                           ),
                           ListTile(
@@ -1218,8 +1311,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                           ),
 
                           SizedBox(height: 15),
-
-                          ElevatedButton(
+                                                    ElevatedButton(
                             onPressed: () {
                               setState(() {
                                 name = '';
@@ -1245,8 +1337,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                           ),
                         ],
                       ),
-                    )
-                        // THIRD TAB: PROFILE
+                    )                  // THIRD TAB: PROFILE
 
                   : _selectedIndex == 2
                       ? Center(
