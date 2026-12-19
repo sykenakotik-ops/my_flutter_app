@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const Color kLight = Color(0xFFEDEDED);
+const Color kDark = Color(0xFF1A1A1A);
+const Color kDarker = Color(0xFF121212);
+const Color kGreen = Colors.green;
 
 class Trade {
   final int id;
@@ -117,7 +119,6 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     super.initState();
     _loadSaved();
   }
-
   Future<void> _saveAll() async {
     final prefs = await SharedPreferences.getInstance();
     final Map<String, dynamic> data = {
@@ -166,7 +167,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       _recalc();
     });
   }
-    void _recalc() {
+
+  void _recalc() {
     totalTrades = trades.length;
     openCount = 0;
     wins = 0;
@@ -184,14 +186,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         totalPL = totalPL - t.amount;
       }
     }
-    winRate = closed == 0 ? 0 : wins * 100 ~/ closed;
+    winRate = closed == 0 ? 0 : wins * 100 \~/ closed;
     plAbs = totalPL < 0 ? 0 - totalPL : totalPL;
-    plText = totalPL < 0 ? '-\$$plAbs' : '\$$plAbs';
+    plText = totalPL < 0 ? '-\\[ plAbs' : '\ \]plAbs';
     currentBalance = sizeInt + totalPL;
     lossNow = totalPL < 0 ? 0 - totalPL : 0;
     remaining = targetInt - totalPL;
     remaining = remaining < 0 ? 0 : remaining;
-    progressPct = targetInt == 0 ? 0 : (totalPL < 0 ? 0 : totalPL * 100 ~/ targetInt);
+    progressPct = targetInt == 0 ? 0 : (totalPL < 0 ? 0 : totalPL * 100 \~/ targetInt);
     progressPct = progressPct > 100 ? 100 : progressPct;
     statusLevel = targetInt == 0 ? 0 : (maxInt > 0 && lossNow >= maxInt ? 3 : (totalPL >= targetInt ? 4 : (maxInt > 0 && lossNow * 100 >= maxInt * 80 ? 2 : 1)));
     statusText = statusLevel == 0 ? 'Add a challenge to start tracking' : (statusLevel == 3 ? 'Max loss limit breached' : (statusLevel == 4 ? 'Profit target reached' : (statusLevel == 2 ? 'Close to max loss limit' : 'On track')));
@@ -203,13 +205,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   String _fmt(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    return '${d.day} ${monthShort[d.month - 1]} ${_two(d.hour)}:${_two(d.minute)}';
+    return '${d.day} ${monthShort[d.month - 1]} \( {_two(d.hour)}: \){_two(d.minute)}';
   }
 
   int _weekOf(DateTime d) {
-    return ((d.day - 1) ~/ 7) + 1;
+    return ((d.day - 1) \~/ 7) + 1;
   }
-
   bool _matches(Trade t) {
     if (filter == 'Open' && t.status != 'Open') return false;
     if (filter == 'Wins' && t.status != 'Win') return false;
@@ -282,7 +283,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   String _monthPLText() {
     final int pl = _monthPL();
-    return pl < 0 ? '-\$${0 - pl}' : '+\$$pl';
+    return pl < 0 ? '-\\[ {0 - pl}' : '+\ \]pl';
   }
 
   String _monthCountText() {
@@ -310,7 +311,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     if (n == 0 || pl == 0) {
       return Colors.grey;
     }
-    return pl > 0 ? Colors.green : Colors.red;
+    return pl > 0 ? kGreen : Colors.red;
   }
 
   Widget _filterChip(String label) {
@@ -324,12 +325,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: sel ? Colors.green : kLight,
+          color: sel ? kGreen : kDark,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           '$label ${_countFor(label)}',
-          style: TextStyle(color: Colors.black, fontSize: 12),
+          style: TextStyle(color: sel ? Colors.black : Colors.white, fontSize: 12),
         ),
       ),
     );
@@ -359,7 +360,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             Text(
               'W$w',
               style: TextStyle(
-                color: sel ? Colors.green : Colors.black54,
+                color: sel ? kGreen : Colors.grey,
                 fontSize: 12,
                 fontWeight: sel ? FontWeight.bold : FontWeight.normal,
               ),
@@ -369,17 +370,17 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       ),
     );
   }
-    Widget _tradeCard(Trade t) {
+  Widget _tradeCard(Trade t) {
     final bool open = t.status == 'Open';
     final bool win = t.status == 'Win';
-    final String right = open ? 'Open' : (win ? '+\$${t.amount}' : '-\$${t.amount}');
-    final Color rightColor = open ? Colors.orange : (win ? Colors.green : Colors.red);
+    final String right = open ? 'Open' : (win ? '+\\[ {t.amount}' : '-\ \]{t.amount}');
+    final Color rightColor = open ? Colors.orange : (win ? kGreen : Colors.red);
     return Container(
       width: double.infinity,
       margin: EdgeInsets.only(bottom: 8),
       padding: EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: kLight,
+        color: kDark,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -398,18 +399,18 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     children: [
                       Text(
                         t.pair.replaceAll('/', ''),
-                        style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 15),
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
                       ),
                       SizedBox(width: 8),
                       Container(
                         padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.black54),
+                          border: Border.all(color: Colors.grey),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           t.direction.toUpperCase(),
-                          style: TextStyle(color: Colors.black54, fontSize: 11),
+                          style: TextStyle(color: Colors.grey, fontSize: 11),
                         ),
                       ),
                     ],
@@ -459,21 +460,21 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           width: double.infinity,
           padding: EdgeInsets.all(25),
           decoration: BoxDecoration(
-            color: kLight,
+            color: kDark,
             borderRadius: BorderRadius.circular(15),
           ),
           child: Column(
             children: [
-              Icon(Icons.menu, color: Colors.green, size: 45),
+              Icon(Icons.menu, color: kGreen, size: 45),
               SizedBox(height: 15),
               Text(
                 'No trades recorded yet',
-                style: TextStyle(color: Colors.black, fontSize: 18, fontWeight: FontWeight.bold),
+                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
               ),
               SizedBox(height: 8),
               Text(
                 'Your recorded trades will appear here.',
-                style: TextStyle(color: Colors.black54),
+                style: TextStyle(color: Colors.grey),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -495,12 +496,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           width: double.infinity,
           padding: EdgeInsets.all(25),
           decoration: BoxDecoration(
-            color: kLight,
+            color: kDark,
             borderRadius: BorderRadius.circular(15),
           ),
           child: Text(
             'No trades match this filter',
-            style: TextStyle(color: Colors.black54),
+            style: TextStyle(color: Colors.grey),
             textAlign: TextAlign.center,
           ),
         ),
@@ -553,7 +554,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           margin: EdgeInsets.only(bottom: 12),
           padding: EdgeInsets.all(12),
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey),
+            border: Border.all(color: Colors.grey.shade800),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -570,7 +571,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   : SizedBox(height: 0),
               Padding(
                 padding: EdgeInsets.only(left: 4, bottom: 10),
-                child: Text(head, style: TextStyle(fontSize: 13)),
+                child: Text(head, style: TextStyle(fontSize: 13, color: Colors.white70)),
               ),
               for (final t in group) _tradeCard(t),
             ],
@@ -580,18 +581,17 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     }
     return out;
   }
-
   Widget _dialogChip(String label, bool selected, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? Colors.green : kLight,
-          border: Border.all(color: selected ? Colors.green : Colors.black54),
+          color: selected ? kGreen : kDark,
+          border: Border.all(color: selected ? kGreen : Colors.grey),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Text(label, style: TextStyle(color: Colors.black)),
+        child: Text(label, style: TextStyle(color: selected ? Colors.black : Colors.white)),
       ),
     );
   }
@@ -605,13 +605,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         return StatefulBuilder(
           builder: (ctx2, setD) {
             return AlertDialog(
-              backgroundColor: kLight,
-              title: Text('Close trade #${t.id}', style: TextStyle(color: Colors.black)),
+              backgroundColor: kDark,
+              title: Text('Close trade #${t.id}', style: TextStyle(color: Colors.white)),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Result', style: TextStyle(color: Colors.black54)),
+                  Text('Result', style: TextStyle(color: Colors.grey)),
                   SizedBox(height: 8),
                   Row(
                     children: [
@@ -629,7 +629,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     ],
                   ),
                   SizedBox(height: 16),
-                  Text('Amount', style: TextStyle(color: Colors.black54)),
+                  Text('Amount', style: TextStyle(color: Colors.grey)),
                   SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -664,7 +664,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   onPressed: () {
                     Navigator.pop(ctx);
                   },
-                  child: Text('Cancel', style: TextStyle(color: Colors.black54)),
+                  child: Text('Cancel', style: TextStyle(color: Colors.grey)),
                 ),
                 TextButton(
                   onPressed: () {
@@ -676,7 +676,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     _saveAll();
                     Navigator.pop(ctx);
                   },
-                  child: Text('Save', style: TextStyle(color: Colors.green)),
+                  child: Text('Save', style: TextStyle(color: kGreen)),
                 ),
               ],
             );
@@ -691,15 +691,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: kLight,
-          title: Text('Delete trade #${t.id}?', style: TextStyle(color: Colors.black)),
-          content: Text('This cannot be undone.', style: TextStyle(color: Colors.black54)),
+          backgroundColor: kDark,
+          title: Text('Delete trade #${t.id}?', style: TextStyle(color: Colors.white)),
+          content: Text('This cannot be undone.', style: TextStyle(color: Colors.grey)),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(ctx);
               },
-              child: Text('Cancel', style: TextStyle(color: Colors.black54)),
+              child: Text('Cancel', style: TextStyle(color: Colors.grey)),
             ),
             TextButton(
               onPressed: () {
@@ -717,1679 +717,1655 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       },
     );
   }
-    @override
+
+  @override
   Widget build(BuildContext context) {
     return Theme(
       data: ThemeData.dark(),
       child: Scaffold(
-      backgroundColor: Colors.black,
-
-      appBar: AppBar(
-        backgroundColor: kLight,
-        toolbarHeight: 100,
-        title: Text(
-          'ForexITP',
-          style: TextStyle(
-            fontSize: 35,
-            color: Colors.green.shade600,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          ElevatedButton.icon(
-            onPressed: () {},
-            icon: Icon(Icons.star, color: Colors.amber, size: 20),
-            label: Text(
-              'Premium',
-              style: TextStyle(fontStyle: FontStyle.italic),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              foregroundColor: Colors.black,
-              minimumSize: Size(0, 40),
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: kDarker,
+          toolbarHeight: 100,
+          title: Text(
+            'ForexITP',
+            style: TextStyle(
+              fontSize: 35,
+              color: kGreen,
+              fontWeight: FontWeight.bold,
             ),
           ),
-        ],
-      ),
-
-      // ADD CHALLENGE FORM
-
-      body: showAddForm
-          ? Container(
-              color: kLight,
-              width: double.infinity,
-              height: double.infinity,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Add Challenge',
-                      style: TextStyle(
-                        fontSize: 24,
-                        color: Colors.green,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Tap to choose your challenge details.',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                    SizedBox(height: 20),
-
-                    Text('Challenge name', style: TextStyle(color: Colors.black)),
-                    SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                name = 'Phase 1';
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: name == 'Phase 1' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Phase 1', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                name = 'Phase 2';
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: name == 'Phase 2' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Phase 2', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                name = 'Funded Account';
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: name == 'Funded Account' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Funded', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 16),
-
-                    Text('Prop firm', style: TextStyle(color: Colors.green)),
-                    SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                firm = 'FTMO';
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: firm == 'FTMO' ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('FTMO', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                firm = 'FundedNext';
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: firm == 'FundedNext' ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('FundedNext', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                firm = 'Other';
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: firm == 'Other' ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Other', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 16),
-                                        Text('Account size', style: TextStyle(color: Colors.black)),
-                    SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                accountSize = '5000';
-                                sizeNum = 5000;
-                                targetAmount = sizeNum * targetPct / 100;
-                                dailyAmount = sizeNum * dailyPct / 100;
-                                maxAmount = sizeNum * maxPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: accountSize == '5000' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('5K', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 6),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                accountSize = '10000';
-                                sizeNum = 10000;
-                                targetAmount = sizeNum * targetPct / 100;
-                                dailyAmount = sizeNum * dailyPct / 100;
-                                maxAmount = sizeNum * maxPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: accountSize == '10000' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('10K', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 6),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                accountSize = '25000';
-                                sizeNum = 25000;
-                                targetAmount = sizeNum * targetPct / 100;
-                                dailyAmount = sizeNum * dailyPct / 100;
-                                maxAmount = sizeNum * maxPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: accountSize == '25000' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('25K', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 6),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                accountSize = '50000';
-                                sizeNum = 50000;
-                                targetAmount = sizeNum * targetPct / 100;
-                                dailyAmount = sizeNum * dailyPct / 100;
-                                maxAmount = sizeNum * maxPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: accountSize == '50000' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('50K', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 6),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                accountSize = '100000';
-                                sizeNum = 100000;
-                                targetAmount = sizeNum * targetPct / 100;
-                                dailyAmount = sizeNum * dailyPct / 100;
-                                maxAmount = sizeNum * maxPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: accountSize == '100000' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('100K', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 16),
-
-                    Text('Profit target', style: TextStyle(color: Colors.green)),
-                    SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                targetPct = 5;
-                                targetAmount = sizeNum * targetPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: targetPct == 5 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('5%', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                targetPct = 8;
-                                targetAmount = sizeNum * targetPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: targetPct == 8 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('8%', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                targetPct = 10;
-                                targetAmount = sizeNum * targetPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: targetPct == 10 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('10%', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 16),
-                                        Text('Daily drawdown', style: TextStyle(color: Colors.black)),
-                    SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                dailyPct = 3;
-                                dailyAmount = sizeNum * dailyPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: dailyPct == 3 ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('3%', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                dailyPct = 4;
-                                dailyAmount = sizeNum * dailyPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: dailyPct == 4 ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('4%', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                dailyPct = 5;
-                                dailyAmount = sizeNum * dailyPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: dailyPct == 5 ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('5%', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 16),
-
-                    Text('Max drawdown', style: TextStyle(color: Colors.green)),
-                    SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                maxPct = 8;
-                                maxAmount = sizeNum * maxPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: maxPct == 8 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('8%', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                maxPct = 10;
-                                maxAmount = sizeNum * maxPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: maxPct == 10 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('10%', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                maxPct = 12;
-                                maxAmount = sizeNum * maxPct / 100;
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: maxPct == 12 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('12%', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 16),
-
-                    Text('Start date', style: TextStyle(color: Colors.black)),
-                    SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                startDate = 'Today';
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: startDate == 'Today' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Today', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                startDate = 'Tomorrow';
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: startDate == 'Tomorrow' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Tomorrow', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                startDate = 'Next week';
-                              });
-                            },
-                            child: Container(
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: startDate == 'Next week' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Next week', style: TextStyle(color: Colors.black, fontSize: 12))),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 20),
-
-                    Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.black,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Summary', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                          SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('Target', style: TextStyle(color: Colors.grey)),
-                              Text('\$${targetAmount.toStringAsFixed(0)}', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                          SizedBox(height: 4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('Daily loss limit', style: TextStyle(color: Colors.grey)),
-                              Text('\$${dailyAmount.toStringAsFixed(0)}', style: TextStyle(color: kLight)),
-                            ],
-                          ),
-                          SizedBox(height: 4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('Max loss limit', style: TextStyle(color: Colors.grey)),
-                              Text('\$${maxAmount.toStringAsFixed(0)}', style: TextStyle(color: kLight)),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: 16),
-
-                    ElevatedButton(
-                      onPressed: () {
-                        setState(() {
-                          savedName = name == '' ? 'My Challenge' : name;
-                          savedFirm = firm;
-                          savedStartDate = startDate == '' ? '-' : startDate;
-
-                          sizeInt = sizeNum ~/ 1;
-                          targetInt = (sizeNum * targetPct) ~/ 100;
-                          dailyInt = (sizeNum * dailyPct) ~/ 100;
-                          maxInt = (sizeNum * maxPct) ~/ 100;
-                          savedAccountSize = '$sizeInt';
-                          savedTargetAmount = '$targetInt';
-                          savedDailyAmount = '$dailyInt';
-                          savedMaxAmount = '$maxInt';
-
-                          trades = [];
-                          nextTradeId = 1;
-                          filter = 'All';
-                          weekFilter = 0;
-                          _recalc();
-                          if (targetInt == 0) {
-                            statusText = 'Choose an account size and profit target';
-                          }
-
-                          showAddForm = false;
-                          _selectedIndex = 1;
-                        });
-                        _saveAll();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.black,
-                        minimumSize: Size(double.infinity, 50),
-                      ),
-                      child: Text('Save challenge'),
-                    ),
-                    SizedBox(height: 12),
-
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          showAddForm = false;
-                        });
-                      },
-                      child: Container(
-                        width: double.infinity,
-                        padding: EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.black),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Center(
-                          child: Text('Cancel', style: TextStyle(color: Colors.black)),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 20),
-                  ],
-                ),
+          actions: [
+            ElevatedButton.icon(
+              onPressed: () {},
+              icon: Icon(Icons.star, color: Colors.amber, size: 20),
+              label: Text(
+                'Premium',
+                style: TextStyle(fontStyle: FontStyle.italic),
               ),
-            )
-
-          // ADD TRADE FORM
-
-          : showTradeForm
-              ? Container(
-                  color: kLight,
-                  width: double.infinity,
-                  height: double.infinity,
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Add Trade',
-                          style: TextStyle(
-                            fontSize: 24,
-                            color: Colors.green,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(height: 6),
-                        Text(
-                          'Record a trade in your journal.',
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                        SizedBox(height: 20),
-
-                        Text('Pair', style: TextStyle(color: Colors.black)),
-                        SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    pair = 'EUR/USD';
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: pair == 'EUR/USD' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('EUR/USD', style: TextStyle(color: Colors.black, fontSize: 11))),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 6),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    pair = 'GBP/USD';
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: pair == 'GBP/USD' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('GBP/USD', style: TextStyle(color: Colors.black, fontSize: 11))),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 6),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    pair = 'XAU/USD';
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: pair == 'XAU/USD' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('XAU/USD', style: TextStyle(color: Colors.black, fontSize: 11))),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 6),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    pair = 'USD/JPY';
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: pair == 'USD/JPY' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('USD/JPY', style: TextStyle(color: Colors.black, fontSize: 11))),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 16),
-                                                Text('Direction', style: TextStyle(color: Colors.green)),
-                        SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    direction = 'Buy';
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: direction == 'Buy' ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('Buy', style: TextStyle(color: Colors.black))),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    direction = 'Sell';
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: direction == 'Sell' ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('Sell', style: TextStyle(color: Colors.black))),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 16),
-
-                        Text('Result', style: TextStyle(color: Colors.black)),
-                        SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    result = 'Win';
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: result == 'Win' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('Win', style: TextStyle(color: Colors.black))),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    result = 'Loss';
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: result == 'Loss' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('Loss', style: TextStyle(color: Colors.black))),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    result = 'Open';
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: result == 'Open' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('Open', style: TextStyle(color: Colors.black))),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 16),
-
-                        Text('Amount', style: TextStyle(color: Colors.green)),
-                        SizedBox(height: 8),
-                        result == 'Open'
-                            ? Text(
-                                'The amount is added when you close the trade.',
-                                style: TextStyle(color: Colors.black54),
-                              )
-                            : Row(
-                                children: [
-                                  Expanded(
-                                    child: InkWell(
-                                      onTap: () {
-                                        setState(() {
-                                          amount = 50;
-                                        });
-                                      },
-                                      child: Container(
-                                        padding: EdgeInsets.all(12),
-                                        decoration: BoxDecoration(color: amount == 50 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                        child: Center(child: Text('\$50', style: TextStyle(color: Colors.black))),
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(width: 6),
-                                  Expanded(
-                                    child: InkWell(
-                                      onTap: () {
-                                        setState(() {
-                                          amount = 100;
-                                        });
-                                      },
-                                      child: Container(
-                                        padding: EdgeInsets.all(12),
-                                        decoration: BoxDecoration(color: amount == 100 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                        child: Center(child: Text('\$100', style: TextStyle(color: Colors.black))),
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(width: 6),
-                                  Expanded(
-                                    child: InkWell(
-                                      onTap: () {
-                                        setState(() {
-                                          amount = 250;
-                                        });
-                                      },
-                                      child: Container(
-                                        padding: EdgeInsets.all(12),
-                                        decoration: BoxDecoration(color: amount == 250 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                        child: Center(child: Text('\$250', style: TextStyle(color: Colors.black))),
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(width: 6),
-                                  Expanded(
-                                    child: InkWell(
-                                      onTap: () {
-                                        setState(() {
-                                          amount = 500;
-                                        });
-                                      },
-                                      child: Container(
-                                        padding: EdgeInsets.all(12),
-                                        decoration: BoxDecoration(color: amount == 500 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                        child: Center(child: Text('\$500', style: TextStyle(color: Colors.black))),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                        SizedBox(height: 20),
-
-                        Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.black,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Trade summary', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                              SizedBox(height: 8),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('Pair', style: TextStyle(color: Colors.grey)),
-                                  Text(pair, style: TextStyle(color: kLight)),
-                                ],
-                              ),
-                              SizedBox(height: 4),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('Direction', style: TextStyle(color: Colors.grey)),
-                                  Text(direction, style: TextStyle(color: kLight)),
-                                ],
-                              ),
-                              SizedBox(height: 4),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('Result', style: TextStyle(color: Colors.grey)),
-                                  Text(result, style: TextStyle(color: kLight)),
-                                ],
-                              ),
-                              SizedBox(height: 4),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('Profit / Loss', style: TextStyle(color: Colors.grey)),
-                                  Text(
-                                    result == 'Open' ? 'Open' : (result == 'Loss' ? '-\$$amount' : '+\$$amount'),
-                                    style: TextStyle(
-                                      color: result == 'Open' ? Colors.orange : (result == 'Loss' ? Colors.red : Colors.green),
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(height: 16),
-
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              trades.insert(
-                                0,
-                                Trade(
-                                  id: nextTradeId,
-                                  pair: pair,
-                                  direction: direction,
-                                  status: result,
-                                  amount: result == 'Open' ? 0 : amount,
-                                  time: DateTime.now().millisecondsSinceEpoch,
-                                ),
-                              );
-                              nextTradeId = nextTradeId + 1;
-                              _recalc();
-
-                              showTradeForm = false;
-                              _selectedIndex = 3;
-                            });
-                            _saveAll();
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.green,
-                            foregroundColor: Colors.black,
-                            minimumSize: Size(double.infinity, 50),
-                          ),
-                          child: Text('Save trade'),
-                        ),
-                        SizedBox(height: 12),
-
-                        InkWell(
-                          onTap: () {
-                            setState(() {
-                              showTradeForm = false;
-                            });
-                          },
-                          child: Container(
-                            width: double.infinity,
-                            padding: EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.black),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Center(
-                              child: Text('Cancel', style: TextStyle(color: Colors.black)),
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: 20),
-                      ],
-                    ),
-                  ),
-                )
-
-          // FIRST TAB: DASHBOARD
-
-          : _selectedIndex == 0
-              ? SingleChildScrollView(
-                  padding: EdgeInsets.all(18),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: kGreen,
+                foregroundColor: Colors.black,
+                minimumSize: Size(0, 40),
+              ),
+            ),
+          ],
+        ),
+        body: showAddForm
+            ? Container(
+                color: Colors.black,
+                width: double.infinity,
+                height: double.infinity,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Welcome, Trader',
-                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                        'Add Challenge',
+                        style: TextStyle(
+                          fontSize: 24,
+                          color: kGreen,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                      SizedBox(height: 5),
+                      SizedBox(height: 6),
                       Text(
-                        'Your trading overview',
+                        'Tap to choose your challenge details.',
                         style: TextStyle(color: Colors.grey),
                       ),
-                      SizedBox(height: 25),
-                      Text(
-                        'Account Overview',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                      ),
-                      SizedBox(height: 15),
+                      SizedBox(height: 20),
 
+                      Text('Challenge name', style: TextStyle(color: Colors.white)),
+                      SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
-                            child: Container(
-                              padding: EdgeInsets.all(15),
-                              decoration: BoxDecoration(
-                                color: kLight,
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.credit_card, color: Colors.green),
-                                  SizedBox(height: 10),
-                                  Text('Balance', style: TextStyle(color: Colors.black54)),
-                                  SizedBox(height: 5),
-                                  Text(
-                                    '\$$currentBalance',
-                                    style: TextStyle(
-                                      color: Colors.black,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  name = 'Phase 1';
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: name == 'Phase 1' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('Phase 1', style: TextStyle(color: name == 'Phase 1' ? Colors.black : Colors.white, fontSize: 12))),
                               ),
                             ),
                           ),
-                          SizedBox(width: 12),
+                          SizedBox(width: 8),
                           Expanded(
-                            child: Container(
-                              padding: EdgeInsets.all(15),
-                              decoration: BoxDecoration(
-                                color: kLight,
-                                borderRadius: BorderRadius.circular(15),
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  name = 'Phase 2';
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: name == 'Phase 2' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('Phase 2', style: TextStyle(color: name == 'Phase 2' ? Colors.black : Colors.white, fontSize: 12))),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(Icons.arrow_upward, color: Colors.green),
-                                      Icon(Icons.arrow_downward, color: Colors.red),
-                                    ],
-                                  ),
-                                  SizedBox(height: 10),
-                                  Text('Profit / Loss', style: TextStyle(color: Colors.black54)),
-                                  SizedBox(height: 5),
-                                  Text(
-                                    plText,
-                                    style: TextStyle(
-                                      color: totalPL < 0 ? Colors.red : Colors.green,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  name = 'Funded Account';
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: name == 'Funded Account' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('Funded', style: TextStyle(color: name == 'Funded Account' ? Colors.black : Colors.white, fontSize: 12))),
                               ),
                             ),
                           ),
                         ],
                       ),
+                      SizedBox(height: 16),
 
-                      SizedBox(height: 15),
-                                            Row(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              padding: EdgeInsets.all(15),
-                              decoration: BoxDecoration(
-                                color: kLight,
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.security, color: Colors.green),
-                                  SizedBox(height: 10),
-                                  Text('Win Rate', style: TextStyle(color: Colors.black54)),
-                                  SizedBox(height: 5),
-                                  Text(
-                                    '$winRate%',
-                                    style: TextStyle(
-                                      color: Colors.black,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Container(
-                              padding: EdgeInsets.all(15),
-                              decoration: BoxDecoration(
-                                color: kLight,
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.work, color: Colors.green),
-                                  SizedBox(height: 10),
-                                  Text('Total Trades', style: TextStyle(color: Colors.black54)),
-                                  SizedBox(height: 5),
-                                  Text(
-                                    '$totalTrades',
-                                    style: TextStyle(
-                                      color: Colors.black,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      SizedBox(height: 15),
-
+                      Text('Prop firm', style: TextStyle(color: kGreen)),
+                      SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
-                            child: Container(
-                              padding: EdgeInsets.all(15),
-                              decoration: BoxDecoration(
-                                color: kLight,
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.timelapse, color: Colors.orange),
-                                  SizedBox(height: 10),
-                                  Text('Open Trades', style: TextStyle(color: Colors.black54)),
-                                  SizedBox(height: 5),
-                                  Text(
-                                    '$openCount',
-                                    style: TextStyle(
-                                      color: Colors.black,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  firm = 'FTMO';
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: firm == 'FTMO' ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('FTMO', style: TextStyle(color: firm == 'FTMO' ? Colors.black : Colors.white, fontSize: 12))),
                               ),
                             ),
                           ),
-                          SizedBox(width: 12),
+                          SizedBox(width: 8),
                           Expanded(
-                            child: Container(
-                              padding: EdgeInsets.all(15),
-                              decoration: BoxDecoration(
-                                color: kLight,
-                                borderRadius: BorderRadius.circular(15),
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  firm = 'FundedNext';
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: firm == 'FundedNext' ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('FundedNext', style: TextStyle(color: firm == 'FundedNext' ? Colors.black : Colors.white, fontSize: 12))),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.check_circle_outline, color: Colors.green),
-                                  SizedBox(height: 10),
-                                  Text('Closed Trades', style: TextStyle(color: Colors.black54)),
-                                  SizedBox(height: 5),
-                                  Text(
-                                    '${totalTrades - openCount}',
-                                    style: TextStyle(
-                                      color: Colors.black,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  firm = 'Other';
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: firm == 'Other' ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('Other', style: TextStyle(color: firm == 'Other' ? Colors.black : Colors.white, fontSize: 12))),
                               ),
                             ),
                           ),
                         ],
                       ),
-
-                      SizedBox(height: 25),
-
-                      Text(
-                        'Trading Performance',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      SizedBox(height: 16),
+                      Text('Account size', style: TextStyle(color: Colors.white)),
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  accountSize = '5000';
+                                  sizeNum = 5000;
+                                  targetAmount = sizeNum * targetPct / 100;
+                                  dailyAmount = sizeNum * dailyPct / 100;
+                                  maxAmount = sizeNum * maxPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(10),
+                                decoration: BoxDecoration(color: accountSize == '5000' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('5K', style: TextStyle(color: accountSize == '5000' ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  accountSize = '10000';
+                                  sizeNum = 10000;
+                                  targetAmount = sizeNum * targetPct / 100;
+                                  dailyAmount = sizeNum * dailyPct / 100;
+                                  maxAmount = sizeNum * maxPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(10),
+                                decoration: BoxDecoration(color: accountSize == '10000' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('10K', style: TextStyle(color: accountSize == '10000' ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  accountSize = '25000';
+                                  sizeNum = 25000;
+                                  targetAmount = sizeNum * targetPct / 100;
+                                  dailyAmount = sizeNum * dailyPct / 100;
+                                  maxAmount = sizeNum * maxPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(10),
+                                decoration: BoxDecoration(color: accountSize == '25000' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('25K', style: TextStyle(color: accountSize == '25000' ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  accountSize = '50000';
+                                  sizeNum = 50000;
+                                  targetAmount = sizeNum * targetPct / 100;
+                                  dailyAmount = sizeNum * dailyPct / 100;
+                                  maxAmount = sizeNum * maxPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(10),
+                                decoration: BoxDecoration(color: accountSize == '50000' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('50K', style: TextStyle(color: accountSize == '50000' ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  accountSize = '100000';
+                                  sizeNum = 100000;
+                                  targetAmount = sizeNum * targetPct / 100;
+                                  dailyAmount = sizeNum * dailyPct / 100;
+                                  maxAmount = sizeNum * maxPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(10),
+                                decoration: BoxDecoration(color: accountSize == '100000' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('100K', style: TextStyle(color: accountSize == '100000' ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      SizedBox(height: 15),
+                      SizedBox(height: 16),
+                      Text('Profit target', style: TextStyle(color: kGreen)),
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  targetPct = 5;
+                                  targetAmount = sizeNum * targetPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: targetPct == 5 ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('5%', style: TextStyle(color: targetPct == 5 ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  targetPct = 8;
+                                  targetAmount = sizeNum * targetPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: targetPct == 8 ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('8%', style: TextStyle(color: targetPct == 8 ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  targetPct = 10;
+                                  targetAmount = sizeNum * targetPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: targetPct == 10 ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('10%', style: TextStyle(color: targetPct == 10 ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 16),
+                      Text('Daily drawdown', style: TextStyle(color: Colors.white)),
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  dailyPct = 3;
+                                  dailyAmount = sizeNum * dailyPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: dailyPct == 3 ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('3%', style: TextStyle(color: dailyPct == 3 ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  dailyPct = 4;
+                                  dailyAmount = sizeNum * dailyPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: dailyPct == 4 ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('4%', style: TextStyle(color: dailyPct == 4 ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  dailyPct = 5;
+                                  dailyAmount = sizeNum * dailyPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: dailyPct == 5 ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('5%', style: TextStyle(color: dailyPct == 5 ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 16),
+
+                      Text('Max drawdown', style: TextStyle(color: kGreen)),
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  maxPct = 8;
+                                  maxAmount = sizeNum * maxPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: maxPct == 8 ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('8%', style: TextStyle(color: maxPct == 8 ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  maxPct = 10;
+                                  maxAmount = sizeNum * maxPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: maxPct == 10 ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('10%', style: TextStyle(color: maxPct == 10 ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  maxPct = 12;
+                                  maxAmount = sizeNum * maxPct / 100;
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: maxPct == 12 ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('12%', style: TextStyle(color: maxPct == 12 ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 16),
+
+                      Text('Start date', style: TextStyle(color: Colors.white)),
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  startDate = 'Today';
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: startDate == 'Today' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('Today', style: TextStyle(color: startDate == 'Today' ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  startDate = 'Tomorrow';
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: startDate == 'Tomorrow' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('Tomorrow', style: TextStyle(color: startDate == 'Tomorrow' ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  startDate = 'Next week';
+                                });
+                              },
+                              child: Container(
+                                padding: EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: startDate == 'Next week' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                child: Center(child: Text('Next week', style: TextStyle(color: startDate == 'Next week' ? Colors.black : Colors.white, fontSize: 12))),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 20),
 
                       Container(
-                        height: 160,
                         width: double.infinity,
+                        padding: EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: kLight,
-                          borderRadius: BorderRadius.circular(15),
+                          color: kDark,
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Center(
-                          child: Text(
-                            'Performance chart will appear here',
-                            style: TextStyle(color: Colors.black54),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Summary', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                            SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('Target', style: TextStyle(color: Colors.grey)),
+                                Text('\\[ {targetAmount.toStringAsFixed(0)}', style: TextStyle(color: kGreen, fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                            SizedBox(height: 4),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('Daily loss limit', style: TextStyle(color: Colors.grey)),
+                                Text('\ \]{dailyAmount.toStringAsFixed(0)}', style: TextStyle(color: Colors.white)),
+                              ],
+                            ),
+                            SizedBox(height: 4),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('Max loss limit', style: TextStyle(color: Colors.grey)),
+                                Text('\\[ {maxAmount.toStringAsFixed(0)}', style: TextStyle(color: Colors.white)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: 16),
+
+                      ElevatedButton(
+                        onPressed: () {
+                          setState(() {
+                            savedName = name == '' ? 'My Challenge' : name;
+                            savedFirm = firm;
+                            savedStartDate = startDate == '' ? '-' : startDate;
+
+                            sizeInt = sizeNum \~/ 1;
+                            targetInt = (sizeNum * targetPct) \~/ 100;
+                            dailyInt = (sizeNum * dailyPct) \~/ 100;
+                            maxInt = (sizeNum * maxPct) \~/ 100;
+                            savedAccountSize = '$sizeInt';
+                            savedTargetAmount = '$targetInt';
+                            savedDailyAmount = '$dailyInt';
+                            savedMaxAmount = '$maxInt';
+
+                            trades = [];
+                            nextTradeId = 1;
+                            filter = 'All';
+                            weekFilter = 0;
+                            _recalc();
+                            if (targetInt == 0) {
+                              statusText = 'Choose an account size and profit target';
+                            }
+
+                            showAddForm = false;
+                            _selectedIndex = 1;
+                          });
+                          _saveAll();
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kGreen,
+                          foregroundColor: Colors.black,
+                          minimumSize: Size(double.infinity, 50),
+                        ),
+                        child: Text('Save challenge'),
+                      ),
+                      SizedBox(height: 12),
+
+                      InkWell(
+                        onTap: () {
+                          setState(() {
+                            showAddForm = false;
+                          });
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: Colors.grey),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Center(
+                            child: Text('Cancel', style: TextStyle(color: Colors.white)),
                           ),
                         ),
                       ),
+                      SizedBox(height: 20),
                     ],
                   ),
-                )
-
-              // SECOND TAB: CHALLENGE
-
-              : _selectedIndex == 1
-                  ? SingleChildScrollView(
-                      padding: EdgeInsets.all(18),
+                ),
+              )
+        : showTradeForm
+                ? Container(
+                    color: Colors.black,
+                    width: double.infinity,
+                    height: double.infinity,
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            savedName,
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                            'Add Trade',
+                            style: TextStyle(
+                              fontSize: 24,
+                              color: kGreen,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                          SizedBox(height: 8),
+                          SizedBox(height: 6),
                           Text(
-                            'Prop firm: $savedFirm  |  Started: $savedStartDate',
+                            'Record a trade in your journal.',
                             style: TextStyle(color: Colors.grey),
                           ),
                           SizedBox(height: 20),
 
-                          Container(
-                            width: double.infinity,
-                            padding: EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: kLight,
-                              border: Border.all(
-                                color: statusLevel == 3 ? Colors.red : (statusLevel == 2 ? Colors.orange : (statusLevel == 0 ? Colors.grey : Colors.green)),
-                                width: 2,
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  statusLevel == 3 ? Icons.warning : (statusLevel == 4 ? Icons.flag : Icons.check_circle),
-                                  color: statusLevel == 3 ? Colors.red : (statusLevel == 2 ? Colors.orange : (statusLevel == 0 ? Colors.grey : Colors.green)),
-                                ),
-                                SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    statusText,
-                                    style: TextStyle(
-                                      color: statusLevel == 3 ? Colors.red : (statusLevel == 2 ? Colors.orange : (statusLevel == 0 ? Colors.grey : Colors.green)),
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                          Text('Pair', style: TextStyle(color: Colors.white)),
+                          SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      pair = 'EUR/USD';
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: EdgeInsets.all(10),
+                                    decoration: BoxDecoration(color: pair == 'EUR/USD' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                    child: Center(child: Text('EUR/USD', style: TextStyle(color: pair == 'EUR/USD' ? Colors.black : Colors.white, fontSize: 11))),
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                              SizedBox(width: 6),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      pair = 'GBP/USD';
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: EdgeInsets.all(10),
+                                    decoration: BoxDecoration(color: pair == 'GBP/USD' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                    child: Center(child: Text('GBP/USD', style: TextStyle(color: pair == 'GBP/USD' ? Colors.black : Colors.white, fontSize: 11))),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 6),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      pair = 'XAU/USD';
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: EdgeInsets.all(10),
+                                    decoration: BoxDecoration(color: pair == 'XAU/USD' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                    child: Center(child: Text('XAU/USD', style: TextStyle(color: pair == 'XAU/USD' ? Colors.black : Colors.white, fontSize: 11))),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 6),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      pair = 'USD/JPY';
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: EdgeInsets.all(10),
+                                    decoration: BoxDecoration(color: pair == 'USD/JPY' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                    child: Center(child: Text('USD/JPY', style: TextStyle(color: pair == 'USD/JPY' ? Colors.black : Colors.white, fontSize: 11))),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
+                          SizedBox(height: 16),
+                          Text('Direction', style: TextStyle(color: kGreen)),
+                          SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      direction = 'Buy';
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: EdgeInsets.all(12),
+                                    decoration: BoxDecoration(color: direction == 'Buy' ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                    child: Center(child: Text('Buy', style: TextStyle(color: direction == 'Buy' ? Colors.black : Colors.white))),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      direction = 'Sell';
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: EdgeInsets.all(12),
+                                    decoration: BoxDecoration(color: direction == 'Sell' ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                    child: Center(child: Text('Sell', style: TextStyle(color: direction == 'Sell' ? Colors.black : Colors.white))),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 16),
 
+                          Text('Result', style: TextStyle(color: Colors.white)),
+                          SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      result = 'Win';
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: EdgeInsets.all(12),
+                                    decoration: BoxDecoration(color: result == 'Win' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                    child: Center(child: Text('Win', style: TextStyle(color: result == 'Win' ? Colors.black : Colors.white))),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      result = 'Loss';
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: EdgeInsets.all(12),
+                                    decoration: BoxDecoration(color: result == 'Loss' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                    child: Center(child: Text('Loss', style: TextStyle(color: result == 'Loss' ? Colors.black : Colors.white))),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      result = 'Open';
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: EdgeInsets.all(12),
+                                    decoration: BoxDecoration(color: result == 'Open' ? kGreen : kDark, border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(8)),
+                                    child: Center(child: Text('Open', style: TextStyle(color: result == 'Open' ? Colors.black : Colors.white))),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 16),
+
+                          Text('Amount', style: TextStyle(color: kGreen)),
+                          SizedBox(height: 8),
+                          result == 'Open'
+                              ? Text(
+                                  'The amount is added when you close the trade.',
+                                  style: TextStyle(color: Colors.grey),
+                                )
+                              : Row(
+                                  children: [
+                                    Expanded(
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            amount = 50;
+                                          });
+                                        },
+                                        child: Container(
+                                          padding: EdgeInsets.all(12),
+                                          decoration: BoxDecoration(color: amount == 50 ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                          child: Center(child: Text('\$50', style: TextStyle(color: amount == 50 ? Colors.black : Colors.white))),
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(width: 6),
+                                    Expanded(
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            amount = 100;
+                                          });
+                                        },
+                                        child: Container(
+                                          padding: EdgeInsets.all(12),
+                                          decoration: BoxDecoration(color: amount == 100 ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                          child: Center(child: Text('\$100', style: TextStyle(color: amount == 100 ? Colors.black : Colors.white))),
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(width: 6),
+                                    Expanded(
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            amount = 250;
+                                          });
+                                        },
+                                        child: Container(
+                                          padding: EdgeInsets.all(12),
+                                          decoration: BoxDecoration(color: amount == 250 ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                          child: Center(child: Text('\$250', style: TextStyle(color: amount == 250 ? Colors.black : Colors.white))),
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(width: 6),
+                                    Expanded(
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            amount = 500;
+                                          });
+                                        },
+                                        child: Container(
+                                          padding: EdgeInsets.all(12),
+                                          decoration: BoxDecoration(color: amount == 500 ? kGreen : kDark, border: Border.all(color: kGreen), borderRadius: BorderRadius.circular(8)),
+                                          child: Center(child: Text('\$500', style: TextStyle(color: amount == 500 ? Colors.black : Colors.white))),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                           SizedBox(height: 20),
 
                           Container(
                             width: double.infinity,
-                            padding: EdgeInsets.all(18),
+                            padding: EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: kLight,
-                              borderRadius: BorderRadius.circular(15),
+                              color: kDark,
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Current Balance', style: TextStyle(color: Colors.black54)),
+                                Text('Trade summary', style: TextStyle(color: Colors.grey, fontSize: 12)),
                                 SizedBox(height: 8),
-                                Text(
-                                  '\$$currentBalance',
-                                  style: TextStyle(
-                                    color: Colors.green,
-                                    fontSize: 30,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Pair', style: TextStyle(color: Colors.grey)),
+                                    Text(pair, style: TextStyle(color: Colors.white)),
+                                  ],
                                 ),
-                                SizedBox(height: 20),
-                                Text('Profit Target', style: TextStyle(color: Colors.black54)),
-                                SizedBox(height: 8),
-                                Text(
-                                  '\$$savedTargetAmount',
-                                  style: TextStyle(color: Colors.black, fontSize: 23),
+                                SizedBox(height: 4),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Direction', style: TextStyle(color: Colors.grey)),
+                                    Text(direction, style: TextStyle(color: Colors.white)),
+                                  ],
                                 ),
-                                SizedBox(height: 20),
-                                Text('Profit / Loss so far', style: TextStyle(color: Colors.black54)),
-                                SizedBox(height: 8),
-                                Text(
-                                  plText,
-                                  style: TextStyle(
-                                    color: totalPL < 0 ? Colors.red : Colors.green,
-                                    fontSize: 23,
-                                  ),
+                                SizedBox(height: 4),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Result', style: TextStyle(color: Colors.grey)),
+                                    Text(result, style: TextStyle(color: Colors.white)),
+                                  ],
                                 ),
-                                SizedBox(height: 20),
-                                Text('Remaining to target', style: TextStyle(color: Colors.black54)),
-                                SizedBox(height: 8),
-                                Text(
-                                  '\$$remaining',
-                                  style: TextStyle(color: Colors.black, fontSize: 23),
+                                SizedBox(height: 4),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text('Profit / Loss', style: TextStyle(color: Colors.grey)),
+                                    Text(
+                                      result == 'Open' ? 'Open' : (result == 'Loss' ? '-\ \]amount' : '+\\[ amount'),
+                                      style: TextStyle(
+                                        color: result == 'Open' ? Colors.orange : (result == 'Loss' ? Colors.red : kGreen),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                SizedBox(height: 20),
-                                Text('Challenge Progress', style: TextStyle(color: Colors.black54)),
-                                SizedBox(height: 10),
-                                LinearProgressIndicator(
-                                  value: progressPct / 100,
-                                  backgroundColor: Colors.grey,
-                                  color: Colors.green,
-                                  minHeight: 10,
-                                ),
-                                SizedBox(height: 8),
-                                Text('$progressPct% completed', style: TextStyle(color: Colors.green)),
                               ],
                             ),
                           ),
-
-                          SizedBox(height: 25),
-
-                          Text(
-                            'Risk Limits',
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                          ),
-                          SizedBox(height: 15),
-
-                          ListTile(
-                            leading: Icon(Icons.calendar_today, color: Colors.green),
-                            title: Text('Daily Drawdown'),
-                            subtitle: Text('Daily loss limit: \$$savedDailyAmount'),
-                            trailing: Icon(Icons.arrow_forward_ios, size: 16),
-                          ),
-                          ListTile(
-                            leading: Icon(Icons.error, color: Colors.green),
-                            title: Text('Maximum Drawdown'),
-                            subtitle: Text('Used: \$$lossNow of \$$savedMaxAmount'),
-                            trailing: Icon(Icons.arrow_forward_ios, size: 16),
-                          ),
-                          ListTile(
-                            leading: Icon(Icons.map, color: Colors.green),
-                            title: Text('Profit Target'),
-                            subtitle: Text('Target: \$$savedTargetAmount'),
-                            trailing: Icon(Icons.arrow_forward_ios, size: 16),
-                          ),
-
-                          SizedBox(height: 15),
+                          SizedBox(height: 16),
 
                           ElevatedButton(
                             onPressed: () {
                               setState(() {
-                                name = '';
-                                firm = 'FTMO';
-                                accountSize = '';
-                                startDate = '';
-                                sizeNum = 0;
-                                targetPct = 0;
-                                dailyPct = 0;
-                                maxPct = 0;
-                                targetAmount = 0;
-                                dailyAmount = 0;
-                                maxAmount = 0;
-                                showAddForm = true;
+                                trades.insert(
+                                  0,
+                                  Trade(
+                                    id: nextTradeId,
+                                    pair: pair,
+                                    direction: direction,
+                                    status: result,
+                                    amount: result == 'Open' ? 0 : amount,
+                                    time: DateTime.now().millisecondsSinceEpoch,
+                                  ),
+                                );
+                                nextTradeId = nextTradeId + 1;
+                                _recalc();
+
+                                showTradeForm = false;
+                                _selectedIndex = 3;
                               });
+                              _saveAll();
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green,
+                              backgroundColor: kGreen,
                               foregroundColor: Colors.black,
                               minimumSize: Size(double.infinity, 50),
                             ),
-                            child: Text('Add Challenge'),
+                            child: Text('Save trade'),
                           ),
-                        ],
-                      ),
-                    )
+                          SizedBox(height: 12),
 
-                  // THIRD TAB: PROFILE
-
-                  : _selectedIndex == 2
-                      ? Center(
-                          child: SingleChildScrollView(
-                            padding: EdgeInsets.all(20),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                CircleAvatar(
-                                  radius: 50,
-                                  backgroundColor: Colors.green,
-                                  child: Icon(Icons.person, color: Colors.black, size: 55),
-                                ),
-                                SizedBox(height: 20),
-                                Text(
-                                  'Trader Profile',
-                                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
-                                ),
-                                SizedBox(height: 8),
-                                Text(
-                                  'Manage your trading identity and preferences.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: Colors.grey),
-                                ),
-                                SizedBox(height: 30),
-                                ListTile(
-                                  leading: Icon(Icons.person_outline),
-                                  title: Text('Personal Information'),
-                                  trailing: Icon(Icons.arrow_forward_ios, size: 16),
-                                ),
-                                ListTile(
-                                  leading: Icon(Icons.account_circle),
-                                  title: Text('Trading Accounts'),
-                                  trailing: Icon(Icons.arrow_forward_ios, size: 16),
-                                ),
-                                ListTile(
-                                  leading: Icon(Icons.settings),
-                                  title: Text('Settings'),
-                                  trailing: Icon(Icons.arrow_forward_ios, size: 16),
-                                ),
-                                ListTile(
-                                  leading: Icon(Icons.notifications),
-                                  title: Text('Notifications'),
-                                  trailing: Icon(Icons.arrow_forward_ios, size: 16),
-                                ),
-                                ListTile(
-                                  leading: Icon(Icons.help_outline),
-                                  title: Text('Help and Support'),
-                                  trailing: Icon(Icons.arrow_forward_ios, size: 16),
-                                ),
-                              ],
+                          InkWell(
+                            onTap: () {
+                              setState(() {
+                                showTradeForm = false;
+                              });
+                            },
+                            child: Container(
+                              width: double.infinity,
+                              padding: EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: Colors.grey),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Center(
+                                child: Text('Cancel', style: TextStyle(color: Colors.white)),
+                              ),
                             ),
-                          ),
-                        )
-                              // FOURTH TAB: JOURNAL
+                          )
+                          : _selectedIndex == 0
+                    ? SingleChildScrollView(
+                        padding: EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Welcome, Trader',
+                              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            SizedBox(height: 5),
+                            Text(
+                              'Your trading overview',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                            SizedBox(height: 25),
+                            Text(
+                              'Account Overview',
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            SizedBox(height: 15),
 
-                      : SingleChildScrollView(
-                          padding: EdgeInsets.all(18),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Trading Journal',
-                                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                'Record and analyse your trades.',
-                                style: TextStyle(color: Colors.grey),
-                              ),
-                              SizedBox(height: 20),
-
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  _filterChip('All'),
-                                  _filterChip('Open'),
-                                  _filterChip('Wins'),
-                                  _filterChip('Losses'),
-                                  _filterChip('Buy'),
-                                  _filterChip('Sell'),
-                                ],
-                              ),
-                              SizedBox(height: 16),
-
-                              Container(
-                                width: double.infinity,
-                                padding: EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: kLight,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Column(
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Container(
+                                    padding: EdgeInsets.all(15),
+                                    decoration: BoxDecoration(
+                                      color: kDark,
+                                      borderRadius: BorderRadius.circular(15),
+                                    ),
+                                    child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          '${monthNames[DateTime.now().month - 1]} ${DateTime.now().year}',
-                                          style: TextStyle(color: Colors.black, fontSize: 17, fontWeight: FontWeight.bold),
-                                        ),
+                                        Icon(Icons.credit_card, color: kGreen),
                                         SizedBox(height: 10),
-                                        Row(
-                                          children: [
-                                            _weekButton(1),
-                                            _weekButton(2),
-                                            _weekButton(3),
-                                            _weekButton(4),
-                                            _weekButton(5),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.end,
-                                      children: [
+                                        Text('Balance', style: TextStyle(color: Colors.grey)),
+                                        SizedBox(height: 5),
                                         Text(
-                                          _monthPLText(),
+                                          '\\[ currentBalance',
                                           style: TextStyle(
-                                            color: _monthPL() < 0 ? Colors.red : Colors.green,
-                                            fontSize: 17,
+                                            color: Colors.white,
+                                            fontSize: 22,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
-                                        SizedBox(height: 4),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: Container(
+                                    padding: EdgeInsets.all(15),
+                                    decoration: BoxDecoration(
+                                      color: kDark,
+                                      borderRadius: BorderRadius.circular(15),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Icon(Icons.arrow_upward, color: kGreen),
+                                            Icon(Icons.arrow_downward, color: Colors.red),
+                                          ],
+                                        ),
+                                        SizedBox(height: 10),
+                                        Text('Profit / Loss', style: TextStyle(color: Colors.grey)),
+                                        SizedBox(height: 5),
                                         Text(
-                                          _monthCountText(),
-                                          style: TextStyle(color: Colors.black54, fontSize: 12),
+                                          plText,
+                                          style: TextStyle(
+                                            color: totalPL < 0 ? Colors.red : kGreen,
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
                                       ],
                                     ),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            SizedBox(height: 15),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Container(
+                                    padding: EdgeInsets.all(15),
+                                    decoration: BoxDecoration(
+                                      color: kDark,
+                                      borderRadius: BorderRadius.circular(15),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(Icons.security, color: kGreen),
+                                        SizedBox(height: 10),
+                                        Text('Win Rate', style: TextStyle(color: Colors.grey)),
+                                        SizedBox(height: 5),
+                                        Text(
+                                          '$winRate%',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: Container(
+                                    padding: EdgeInsets.all(15),
+                                    decoration: BoxDecoration(
+                                      color: kDark,
+                                      borderRadius: BorderRadius.circular(15),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(Icons.work, color: kGreen),
+                                        SizedBox(height: 10),
+                                        Text('Total Trades', style: TextStyle(color: Colors.grey)),
+                                        SizedBox(height: 5),
+                                        Text(
+                                          '$totalTrades',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            SizedBox(height: 15),
+
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Container(
+                                    padding: EdgeInsets.all(15),
+                                    decoration: BoxDecoration(
+                                      color: kDark,
+                                      borderRadius: BorderRadius.circular(15),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(Icons.timelapse, color: Colors.orange),
+                                        SizedBox(height: 10),
+                                        Text('Open Trades', style: TextStyle(color: Colors.grey)),
+                                        SizedBox(height: 5),
+                                        Text(
+                                          '$openCount',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: Container(
+                                    padding: EdgeInsets.all(15),
+                                    decoration: BoxDecoration(
+                                      color: kDark,
+                                      borderRadius: BorderRadius.circular(15),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(Icons.check_circle_outline, color: kGreen),
+                                        SizedBox(height: 10),
+                                        Text('Closed Trades', style: TextStyle(color: Colors.grey)),
+                                        SizedBox(height: 5),
+                                        Text(
+                                          '${totalTrades - openCount}',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            SizedBox(height: 25),
+
+                            Text(
+                              'Trading Performance',
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            SizedBox(height: 15),
+
+                            Container(
+                              height: 160,
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: kDark,
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  'Performance chart will appear here',
+                                  style: TextStyle(color: Colors.grey),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+
+                    : _selectedIndex == 1
+                        ? SingleChildScrollView(
+                            padding: EdgeInsets.all(18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  savedName,
+                                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+                                ),
+                                SizedBox(height: 8),
+                                Text(
+                                  'Prop firm: $savedFirm  |  Started: $savedStartDate',
+                                  style: TextStyle(color: Colors.grey),
+                                ),
+                                SizedBox(height: 20),
+
+                                Container(
+                                  width: double.infinity,
+                                  padding: EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: kDark,
+                                    border: Border.all(
+                                      color: statusLevel == 3 ? Colors.red : (statusLevel == 2 ? Colors.orange : (statusLevel == 0 ? Colors.grey : kGreen)),
+                                      width: 2,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        statusLevel == 3 ? Icons.warning : (statusLevel == 4 ? Icons.flag : Icons.check_circle),
+                                        color: statusLevel == 3 ? Colors.red : (statusLevel == 2 ? Colors.orange : (statusLevel == 0 ? Colors.grey : kGreen)),
+                                      ),
+                                      SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          statusText,
+                                          style: TextStyle(
+                                            color: statusLevel == 3 ? Colors.red : (statusLevel == 2 ? Colors.orange : (statusLevel == 0 ? Colors.grey : kGreen)),
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                SizedBox(height: 20),
+
+                                Container(
+                                  width: double.infinity,
+                                  padding: EdgeInsets.all(18),
+                                  decoration: BoxDecoration(
+                                    color: kDark,
+                                    borderRadius: BorderRadius.circular(15),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Current Balance', style: TextStyle(color: Colors.grey)),
+                                      SizedBox(height: 8),
+                                      Text(
+                                        '\ \]currentBalance',
+                                        style: TextStyle(
+                                          color: kGreen,
+                                          fontSize: 30,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      SizedBox(height: 20),
+                                      Text('Profit Target', style: TextStyle(color: Colors.grey)),
+                                      SizedBox(height: 8),
+                                      Text(
+                                        '\\[ savedTargetAmount',
+                                        style: TextStyle(color: Colors.white, fontSize: 23),
+                                      ),
+                                      SizedBox(height: 20),
+                                      Text('Profit / Loss so far', style: TextStyle(color: Colors.grey)),
+                                      SizedBox(height: 8),
+                                      Text(
+                                        plText,
+                                        style: TextStyle(
+                                          color: totalPL < 0 ? Colors.red : kGreen,
+                                          fontSize: 23,
+                                        ),
+                                      ),
+                                      SizedBox(height: 20),
+                                      Text('Remaining to target', style: TextStyle(color: Colors.grey)),
+                                      SizedBox(height: 8),
+                                      Text(
+                                        '\ \]remaining',
+                                        style: TextStyle(color: Colors.white, fontSize: 23),
+                                      ),
+                                      SizedBox(height: 20),
+                                      Text('Challenge Progress', style: TextStyle(color: Colors.grey)),
+                                      SizedBox(height: 10),
+                                      LinearProgressIndicator(
+                                        value: progressPct / 100,
+                                        backgroundColor: Colors.grey.shade800,
+                                        color: kGreen,
+                                        minHeight: 10,
+                                      ),
+                                      SizedBox(height: 8),
+                                      Text('$progressPct% completed', style: TextStyle(color: kGreen)),
+                                    ],
+                                  ),
+                                ),
+
+                                SizedBox(height: 25),
+
+                                Text(
+                                  'Risk Limits',
+                                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                                ),
+                                SizedBox(height: 15),
+
+                                ListTile(
+                                  leading: Icon(Icons.calendar_today, color: kGreen),
+                                  title: Text('Daily Drawdown', style: TextStyle(color: Colors.white)),
+                                  subtitle: Text('Daily loss limit: \\[ savedDailyAmount', style: TextStyle(color: Colors.grey)),
+                                  trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                                ),
+                                ListTile(
+                                  leading: Icon(Icons.error, color: kGreen),
+                                  title: Text('Maximum Drawdown', style: TextStyle(color: Colors.white)),
+                                  subtitle: Text('Used: \ \]lossNow of \\[ savedMaxAmount', style: TextStyle(color: Colors.grey)),
+                                  trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                                ),
+ListTile(
+                                  leading: Icon(Icons.map, color: kGreen),
+                                  title: Text('Profit Target', style: TextStyle(color: Colors.white)),
+                                  subtitle: Text('Target: \ \]savedTargetAmount', style: TextStyle(color: Colors.grey)),
+                                  trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                                ),
+
+                                SizedBox(height: 15),
+
+                                ElevatedButton(
+                                  onPressed: () {
+                                    setState(() {
+                                      name = '';
+                                      firm = 'FTMO';
+                                      accountSize = '';
+                                      startDate = '';
+                                      sizeNum = 0;
+                                      targetPct = 0;
+                                      dailyPct = 0;
+                                      maxPct = 0;
+                                      targetAmount = 0;
+                                      dailyAmount = 0;
+                                      maxAmount = 0;
+                                      showAddForm = true;
+                                    });
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: kGreen,
+                                    foregroundColor: Colors.black,
+                                    minimumSize: Size(double.infinity, 50),
+                                  ),
+                                  child: Text('Add Challenge'),
+                                ),
+                              ],
+                            ),
+                          )
+                          : _selectedIndex == 2
+                            ? Center(
+                                child: SingleChildScrollView(
+                                  padding: EdgeInsets.all(20),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 50,
+                                        backgroundColor: kGreen,
+                                        child: Icon(Icons.person, color: Colors.black, size: 55),
+                                      ),
+                                      SizedBox(height: 20),
+                                      Text(
+                                        'Trader Profile',
+                                        style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold, color: Colors.white),
+                                      ),
+                                      SizedBox(height: 8),
+                                      Text(
+                                        'Manage your trading identity and preferences.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: Colors.grey),
+                                      ),
+                                      SizedBox(height: 30),
+                                      ListTile(
+                                        leading: Icon(Icons.person_outline, color: Colors.white),
+                                        title: Text('Personal Information', style: TextStyle(color: Colors.white)),
+                                        trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                                      ),
+                                      ListTile(
+                                        leading: Icon(Icons.account_circle, color: Colors.white),
+                                        title: Text('Trading Accounts', style: TextStyle(color: Colors.white)),
+                                        trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                                      ),
+                                      ListTile(
+                                        leading: Icon(Icons.settings, color: Colors.white),
+                                        title: Text('Settings', style: TextStyle(color: Colors.white)),
+                                        trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                                      ),
+                                      ListTile(
+                                        leading: Icon(Icons.notifications, color: Colors.white),
+                                        title: Text('Notifications', style: TextStyle(color: Colors.white)),
+                                        trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                                      ),
+                                      ListTile(
+                                        leading: Icon(Icons.help_outline, color: Colors.white),
+                                        title: Text('Help and Support', style: TextStyle(color: Colors.white)),
+                                        trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : SingleChildScrollView(
+                                padding: EdgeInsets.all(18),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Trading Journal',
+                                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+                                    ),
+                                    SizedBox(height: 8),
+                                    Text(
+                                      'Record and analyse your trades.',
+                                      style: TextStyle(color: Colors.grey),
+                                    ),
+                                    SizedBox(height: 20),
+
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        _filterChip('All'),
+                                        _filterChip('Open'),
+                                        _filterChip('Wins'),
+                                        _filterChip('Losses'),
+                                        _filterChip('Buy'),
+                                        _filterChip('Sell'),
+                                      ],
+                                    ),
+                                    SizedBox(height: 16),
+
+                                    Container(
+                                      width: double.infinity,
+                                      padding: EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: kDark,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '${monthNames[DateTime.now().month - 1]} ${DateTime.now().year}',
+                                                style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                                              ),
+                                              SizedBox(height: 10),
+                                              Row(
+                                                children: [
+                                                  _weekButton(1),
+                                                  _weekButton(2),
+                                                  _weekButton(3),
+                                                  _weekButton(4),
+                                                  _weekButton(5),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                          Column(
+                                            crossAxisAlignment: CrossAxisAlignment.end,
+                                            children: [
+                                              Text(
+                                                _monthPLText(),
+                                                style: TextStyle(
+                                                  color: _monthPL() < 0 ? Colors.red : kGreen,
+                                                  fontSize: 17,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              SizedBox(height: 4),
+                                              Text(
+                                                _monthCountText(),
+                                                style: TextStyle(color: Colors.grey, fontSize: 12),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(height: 16),
+
+                                    ..._buildGroups(),
+
+                                    SizedBox(height: 10),
+                                    ElevatedButton.icon(
+                                      onPressed: () {
+                                        setState(() {
+                                          pair = 'EUR/USD';
+                                          direction = 'Buy';
+                                          result = 'Win';
+                                          amount = 100;
+                                          showTradeForm = true;
+                                        });
+                                      },
+                                      icon: Icon(Icons.add),
+                                      label: Text('Add New Trade'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: kGreen,
+                                        foregroundColor: Colors.black,
+                                        minimumSize: Size(double.infinity, 50),
+                                      ),
+                                    ),
+                                    SizedBox(height: 20),
                                   ],
                                 ),
                               ),
-                              SizedBox(height: 16),
 
-                              ..._buildGroups(),
-
-                              SizedBox(height: 10),
-                              ElevatedButton.icon(
-                                onPressed: () {
-                                  setState(() {
-                                    pair = 'EUR/USD';
-                                    direction = 'Buy';
-                                    result = 'Win';
-                                    amount = 100;
-                                    showTradeForm = true;
-                                  });
-                                },
-                                icon: Icon(Icons.add),
-                                label: Text('Add New Trade'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.green,
-                                  foregroundColor: Colors.black,
-                                  minimumSize: Size(double.infinity, 50),
-                                ),
-                              ),
-                              SizedBox(height: 20),
-                            ],
+        bottomNavigationBar: Container(
+          color: kDarker,
+          padding: EdgeInsets.all(10),
+          child: Container(
+            width: double.infinity,
+            height: 45,
+            decoration: BoxDecoration(
+              color: kDark,
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        showAddForm = false;
+                        showTradeForm = false;
+                        _selectedIndex = 0;
+                      });
+                    },
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _selectedIndex == 0 ? kGreen : Colors.transparent,
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.home,
+                            color: _selectedIndex == 0 ? Colors.black : kGreen,
                           ),
-                        ),
-
-      // BOTTOM NAVIGATION BAR
-
-      bottomNavigationBar: Container(
-        color: kLight,
-        padding: EdgeInsets.all(10),
-        child: Container(
-          width: double.infinity,
-          height: 45,
-          decoration: BoxDecoration(
-            color: Color(0xFFD6D6D6),
-            borderRadius: BorderRadius.circular(30),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: () {
-                    setState(() {
-                      showAddForm = false;
-                      showTradeForm = false;
-                      _selectedIndex = 0;
-                    });
-                  },
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _selectedIndex == 0 ? Colors.green : Colors.transparent,
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.home,
-                          color: _selectedIndex == 0 ? Colors.black : Colors.green,
-                        ),
-                        Text(
-                          'Dashboard',
-                          style: TextStyle(
-                            color: _selectedIndex == 0 ? Colors.black : Colors.green,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                          Text(
+                            'Dashboard',
+                            style: TextStyle(
+                              color: _selectedIndex == 0 ? Colors.black : kGreen,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: () {
-                    setState(() {
-                      showAddForm = false;
-                      showTradeForm = false;
-                      _selectedIndex = 1;
-                    });
-                  },
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _selectedIndex == 1 ? Colors.green : Colors.transparent,
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.security,
-                          color: _selectedIndex == 1 ? Colors.black : Colors.green,
-                        ),
-                        Text(
-                          'Challenge',
-                          style: TextStyle(
-                            color: _selectedIndex == 1 ? Colors.black : Colors.green,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        showAddForm = false;
+                        showTradeForm = false;
+                        _selectedIndex = 1;
+                      });
+                    },
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _selectedIndex == 1 ? kGreen : Colors.transparent,
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.security,
+                            color: _selectedIndex == 1 ? Colors.black : kGreen,
                           ),
-                        ),
-                      ],
+                          Text(
+                            'Challenge',
+                            style: TextStyle(
+                              color: _selectedIndex == 1 ? Colors.black : kGreen,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: () {
-                    setState(() {
-                      showAddForm = false;
-                      showTradeForm = false;
-                      _selectedIndex = 3;
-                    });
-                  },
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _selectedIndex == 3 ? Colors.green : Colors.transparent,
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.book,
-                          color: _selectedIndex == 3 ? Colors.black : Colors.green,
-                        ),
-                        Text(
-                          'Journal',
-                          style: TextStyle(
-                            color: _selectedIndex == 3 ? Colors.black : Colors.green,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        showAddForm = false;
+                        showTradeForm = false;
+                        _selectedIndex = 3;
+                      });
+                    },
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _selectedIndex == 3 ? kGreen : Colors.transparent,
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.book,
+                            color: _selectedIndex == 3 ? Colors.black : kGreen,
                           ),
-                        ),
-                      ],
+                          Text(
+                            'Journal',
+                            style: TextStyle(
+                              color: _selectedIndex == 3 ? Colors.black : kGreen,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: () {
-                    setState(() {
-                      showAddForm = false;
-                      showTradeForm = false;
-                      _selectedIndex = 2;
-                    });
-                  },
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _selectedIndex == 2 ? Colors.green : Colors.transparent,
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.person,
-                          color: _selectedIndex == 2 ? Colors.black : Colors.green,
-                        ),
-                        Text(
-                          'Profile',
-                          style: TextStyle(
-                            color: _selectedIndex == 2 ? Colors.black : Colors.green,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        showAddForm = false;
+                        showTradeForm = false;
+                        _selectedIndex = 2;
+                      });
+                    },
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _selectedIndex == 2 ? kGreen : Colors.transparent,
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.person,
+                            color: _selectedIndex == 2 ? Colors.black : kGreen,
                           ),
-                        ),
-                      ],
+                          Text(
+                            'Profile',
+                            style: TextStyle(
+                              color: _selectedIndex == 2 ? Colors.black : kGreen,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
