@@ -1,3 +1,8 @@
+// ===== NEW: imports =====
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+// ===== END NEW =====
+
 import 'package:flutter/material.dart';
 
 class MainHomeScreen extends StatefulWidget {
@@ -58,6 +63,90 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   bool trade1Win = true;
   bool trade2Win = true;
   bool trade3Win = true;
+
+  // ===== NEW: save and load functions =====
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSaved();
+  }
+
+  Future<void> _saveAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = {
+      'savedName': savedName,
+      'savedFirm': savedFirm,
+      'savedAccountSize': savedAccountSize,
+      'savedStartDate': savedStartDate,
+      'savedTargetAmount': savedTargetAmount,
+      'savedDailyAmount': savedDailyAmount,
+      'savedMaxAmount': savedMaxAmount,
+      'sizeInt': sizeInt,
+      'targetInt': targetInt,
+      'dailyInt': dailyInt,
+      'maxInt': maxInt,
+      'currentBalance': currentBalance,
+      'progressPct': progressPct,
+      'lossNow': lossNow,
+      'remaining': remaining,
+      'statusLevel': statusLevel,
+      'statusText': statusText,
+      'totalTrades': totalTrades,
+      'wins': wins,
+      'winRate': winRate,
+      'totalPL': totalPL,
+      'plAbs': plAbs,
+      'plText': plText,
+      'trade1': trade1,
+      'trade2': trade2,
+      'trade3': trade3,
+      'trade1Win': trade1Win,
+      'trade2Win': trade2Win,
+      'trade3Win': trade3Win,
+    };
+    await prefs.setString('forexitp_state', jsonEncode(data));
+  }
+
+  Future<void> _loadSaved() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('forexitp_state');
+    if (raw == null) return;
+    final d = jsonDecode(raw) as Map<String, dynamic>;
+    setState(() {
+      savedName = d['savedName'] ?? savedName;
+      savedFirm = d['savedFirm'] ?? savedFirm;
+      savedAccountSize = d['savedAccountSize'] ?? savedAccountSize;
+      savedStartDate = d['savedStartDate'] ?? savedStartDate;
+      savedTargetAmount = d['savedTargetAmount'] ?? savedTargetAmount;
+      savedDailyAmount = d['savedDailyAmount'] ?? savedDailyAmount;
+      savedMaxAmount = d['savedMaxAmount'] ?? savedMaxAmount;
+      sizeInt = d['sizeInt'] ?? 0;
+      targetInt = d['targetInt'] ?? 0;
+      dailyInt = d['dailyInt'] ?? 0;
+      maxInt = d['maxInt'] ?? 0;
+      currentBalance = d['currentBalance'] ?? 0;
+      progressPct = d['progressPct'] ?? 0;
+      lossNow = d['lossNow'] ?? 0;
+      remaining = d['remaining'] ?? 0;
+      statusLevel = d['statusLevel'] ?? 0;
+      statusText = d['statusText'] ?? statusText;
+      totalTrades = d['totalTrades'] ?? 0;
+      wins = d['wins'] ?? 0;
+      winRate = d['winRate'] ?? 0;
+      totalPL = d['totalPL'] ?? 0;
+      plAbs = d['plAbs'] ?? 0;
+      plText = d['plText'] ?? plText;
+      trade1 = d['trade1'] ?? '';
+      trade2 = d['trade2'] ?? '';
+      trade3 = d['trade3'] ?? '';
+      trade1Win = d['trade1Win'] ?? true;
+      trade2Win = d['trade2Win'] ?? true;
+      trade3Win = d['trade3Win'] ?? true;
+    });
+  }
+
+  // ===== END NEW =====
 
   @override
   Widget build(BuildContext context) {
@@ -618,6 +707,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                           showAddForm = false;
                           _selectedIndex = 1;
                         });
+                        _saveAll(); // NEW
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green,
@@ -968,6 +1058,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                               showTradeForm = false;
                               _selectedIndex = 3;
                             });
+                            _saveAll(); // NEW
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.green,
