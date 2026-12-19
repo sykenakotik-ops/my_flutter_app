@@ -1,9 +1,48 @@
-// ===== NEW: imports =====
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
-// ===== END NEW =====
-
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const Color kLight = Color(0xFFEDEDED);
+
+class Trade {
+  final int id;
+  final String pair;
+  final String direction;
+  String status;
+  int amount;
+  final int time;
+
+  Trade({
+    required this.id,
+    required this.pair,
+    required this.direction,
+    required this.status,
+    required this.amount,
+    required this.time,
+  });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'pair': pair,
+      'direction': direction,
+      'status': status,
+      'amount': amount,
+      'time': time,
+    };
+  }
+
+  factory Trade.fromJson(Map<String, dynamic> j) {
+    return Trade(
+      id: j['id'] ?? 0,
+      pair: j['pair'] ?? '',
+      direction: j['direction'] ?? 'Buy',
+      status: j['status'] ?? 'Open',
+      amount: j['amount'] ?? 0,
+      time: j['time'] ?? 0,
+    );
+  }
+}
 
 class MainHomeScreen extends StatefulWidget {
   @override
@@ -52,19 +91,26 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   int amount = 100;
 
   int totalTrades = 0;
+  int openCount = 0;
   int wins = 0;
   int winRate = 0;
   int totalPL = 0;
   int plAbs = 0;
   String plText = '\$0';
-  String trade1 = '';
-  String trade2 = '';
-  String trade3 = '';
-  bool trade1Win = true;
-  bool trade2Win = true;
-  bool trade3Win = true;
 
-  // ===== NEW: save and load functions =====
+  List<Trade> trades = [];
+  int nextTradeId = 1;
+  String filter = 'All';
+  int weekFilter = 0;
+
+  final List<String> monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  final List<String> monthShort = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  ];
 
   @override
   void initState() {
@@ -74,7 +120,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
   Future<void> _saveAll() async {
     final prefs = await SharedPreferences.getInstance();
-    final data = {
+    final Map<String, dynamic> data = {
       'savedName': savedName,
       'savedFirm': savedFirm,
       'savedAccountSize': savedAccountSize,
@@ -86,24 +132,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       'targetInt': targetInt,
       'dailyInt': dailyInt,
       'maxInt': maxInt,
-      'currentBalance': currentBalance,
-      'progressPct': progressPct,
-      'lossNow': lossNow,
-      'remaining': remaining,
-      'statusLevel': statusLevel,
-      'statusText': statusText,
-      'totalTrades': totalTrades,
-      'wins': wins,
-      'winRate': winRate,
-      'totalPL': totalPL,
-      'plAbs': plAbs,
-      'plText': plText,
-      'trade1': trade1,
-      'trade2': trade2,
-      'trade3': trade3,
-      'trade1Win': trade1Win,
-      'trade2Win': trade2Win,
-      'trade3Win': trade3Win,
+      'nextTradeId': nextTradeId,
+      'trades': trades.map((t) => t.toJson()).toList(),
     };
     await prefs.setString('forexitp_state', jsonEncode(data));
   }
@@ -125,36 +155,577 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       targetInt = d['targetInt'] ?? 0;
       dailyInt = d['dailyInt'] ?? 0;
       maxInt = d['maxInt'] ?? 0;
-      currentBalance = d['currentBalance'] ?? 0;
-      progressPct = d['progressPct'] ?? 0;
-      lossNow = d['lossNow'] ?? 0;
-      remaining = d['remaining'] ?? 0;
-      statusLevel = d['statusLevel'] ?? 0;
-      statusText = d['statusText'] ?? statusText;
-      totalTrades = d['totalTrades'] ?? 0;
-      wins = d['wins'] ?? 0;
-      winRate = d['winRate'] ?? 0;
-      totalPL = d['totalPL'] ?? 0;
-      plAbs = d['plAbs'] ?? 0;
-      plText = d['plText'] ?? plText;
-      trade1 = d['trade1'] ?? '';
-      trade2 = d['trade2'] ?? '';
-      trade3 = d['trade3'] ?? '';
-      trade1Win = d['trade1Win'] ?? true;
-      trade2Win = d['trade2Win'] ?? true;
-      trade3Win = d['trade3Win'] ?? true;
+      nextTradeId = d['nextTradeId'] ?? 1;
+      trades = [];
+      final rawTrades = d['trades'];
+      if (rawTrades is List) {
+        for (final item in rawTrades) {
+          trades.add(Trade.fromJson(Map<String, dynamic>.from(item as Map)));
+        }
+      }
+      _recalc();
     });
   }
+    void _recalc() {
+    totalTrades = trades.length;
+    openCount = 0;
+    wins = 0;
+    totalPL = 0;
+    int closed = 0;
+    for (final t in trades) {
+      if (t.status == 'Open') {
+        openCount = openCount + 1;
+      } else if (t.status == 'Win') {
+        wins = wins + 1;
+        closed = closed + 1;
+        totalPL = totalPL + t.amount;
+      } else {
+        closed = closed + 1;
+        totalPL = totalPL - t.amount;
+      }
+    }
+    winRate = closed == 0 ? 0 : wins * 100 ~/ closed;
+    plAbs = totalPL < 0 ? 0 - totalPL : totalPL;
+    plText = totalPL < 0 ? '-\$$plAbs' : '\$$plAbs';
+    currentBalance = sizeInt + totalPL;
+    lossNow = totalPL < 0 ? 0 - totalPL : 0;
+    remaining = targetInt - totalPL;
+    remaining = remaining < 0 ? 0 : remaining;
+    progressPct = targetInt == 0 ? 0 : (totalPL < 0 ? 0 : totalPL * 100 ~/ targetInt);
+    progressPct = progressPct > 100 ? 100 : progressPct;
+    statusLevel = targetInt == 0 ? 0 : (maxInt > 0 && lossNow >= maxInt ? 3 : (totalPL >= targetInt ? 4 : (maxInt > 0 && lossNow * 100 >= maxInt * 80 ? 2 : 1)));
+    statusText = statusLevel == 0 ? 'Add a challenge to start tracking' : (statusLevel == 3 ? 'Max loss limit breached' : (statusLevel == 4 ? 'Profit target reached' : (statusLevel == 2 ? 'Close to max loss limit' : 'On track')));
+  }
 
-  // ===== END NEW =====
+  String _two(int n) {
+    return n < 10 ? '0$n' : '$n';
+  }
 
-  @override
+  String _fmt(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${d.day} ${monthShort[d.month - 1]} ${_two(d.hour)}:${_two(d.minute)}';
+  }
+
+  int _weekOf(DateTime d) {
+    return ((d.day - 1) ~/ 7) + 1;
+  }
+
+  bool _matches(Trade t) {
+    if (filter == 'Open' && t.status != 'Open') return false;
+    if (filter == 'Wins' && t.status != 'Win') return false;
+    if (filter == 'Losses' && t.status != 'Loss') return false;
+    if (filter == 'Buy' && t.direction != 'Buy') return false;
+    if (filter == 'Sell' && t.direction != 'Sell') return false;
+    if (weekFilter != 0) {
+      final d = DateTime.fromMillisecondsSinceEpoch(t.time);
+      final now = DateTime.now();
+      if (d.year != now.year || d.month != now.month || _weekOf(d) != weekFilter) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  int _countFor(String f) {
+    int c = 0;
+    for (final t in trades) {
+      bool ok = false;
+      if (f == 'All') {
+        ok = true;
+      } else if (f == 'Open') {
+        ok = t.status == 'Open';
+      } else if (f == 'Wins') {
+        ok = t.status == 'Win';
+      } else if (f == 'Losses') {
+        ok = t.status == 'Loss';
+      } else if (f == 'Buy') {
+        ok = t.direction == 'Buy';
+      } else if (f == 'Sell') {
+        ok = t.direction == 'Sell';
+      }
+      if (ok) {
+        c = c + 1;
+      }
+    }
+    return c;
+  }
+
+  int _monthCount() {
+    final now = DateTime.now();
+    int c = 0;
+    for (final t in trades) {
+      final d = DateTime.fromMillisecondsSinceEpoch(t.time);
+      if (d.year == now.year && d.month == now.month) {
+        c = c + 1;
+      }
+    }
+    return c;
+  }
+
+  int _monthPL() {
+    final now = DateTime.now();
+    int pl = 0;
+    for (final t in trades) {
+      final d = DateTime.fromMillisecondsSinceEpoch(t.time);
+      if (d.year != now.year || d.month != now.month) {
+        continue;
+      }
+      if (t.status == 'Win') {
+        pl = pl + t.amount;
+      }
+      if (t.status == 'Loss') {
+        pl = pl - t.amount;
+      }
+    }
+    return pl;
+  }
+
+  String _monthPLText() {
+    final int pl = _monthPL();
+    return pl < 0 ? '-\$${0 - pl}' : '+\$$pl';
+  }
+
+  String _monthCountText() {
+    final int c = _monthCount();
+    return c == 1 ? '1 trade' : '$c trades';
+  }
+
+  Color _weekColor(int week) {
+    final now = DateTime.now();
+    int n = 0;
+    int pl = 0;
+    for (final t in trades) {
+      final d = DateTime.fromMillisecondsSinceEpoch(t.time);
+      if (d.year != now.year || d.month != now.month || _weekOf(d) != week) {
+        continue;
+      }
+      n = n + 1;
+      if (t.status == 'Win') {
+        pl = pl + t.amount;
+      }
+      if (t.status == 'Loss') {
+        pl = pl - t.amount;
+      }
+    }
+    if (n == 0 || pl == 0) {
+      return Colors.grey;
+    }
+    return pl > 0 ? Colors.green : Colors.red;
+  }
+
+  Widget _filterChip(String label) {
+    final bool sel = filter == label;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          filter = label;
+        });
+      },
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: sel ? Colors.green : kLight,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          '$label ${_countFor(label)}',
+          style: TextStyle(color: Colors.black, fontSize: 12),
+        ),
+      ),
+    );
+  }
+
+  Widget _weekButton(int w) {
+    final bool sel = weekFilter == w;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          weekFilter = sel ? 0 : w;
+        });
+      },
+      child: Padding(
+        padding: EdgeInsets.only(right: 14),
+        child: Column(
+          children: [
+            Container(
+              width: 16,
+              height: 3,
+              decoration: BoxDecoration(
+                color: _weekColor(w),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'W$w',
+              style: TextStyle(
+                color: sel ? Colors.green : Colors.black54,
+                fontSize: 12,
+                fontWeight: sel ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+    Widget _tradeCard(Trade t) {
+    final bool open = t.status == 'Open';
+    final bool win = t.status == 'Win';
+    final String right = open ? 'Open' : (win ? '+\$${t.amount}' : '-\$${t.amount}');
+    final Color rightColor = open ? Colors.orange : (win ? Colors.green : Colors.red);
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: kLight,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () {
+                if (open) {
+                  _closeTradeDialog(t);
+                }
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        t.pair.replaceAll('/', ''),
+                        style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
+                      SizedBox(width: 8),
+                      Container(
+                        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.black54),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          t.direction.toUpperCase(),
+                          style: TextStyle(color: Colors.black54, fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    '#${t.id} · ${_fmt(t.time)}',
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                  open
+                      ? Padding(
+                          padding: EdgeInsets.only(top: 4),
+                          child: Text(
+                            'Tap to close this trade',
+                            style: TextStyle(color: Colors.orange, fontSize: 11),
+                          ),
+                        )
+                      : SizedBox(height: 0),
+                ],
+              ),
+            ),
+          ),
+          Text(
+            right,
+            style: TextStyle(color: rightColor, fontWeight: FontWeight.bold, fontSize: 15),
+          ),
+          SizedBox(width: 6),
+          InkWell(
+            onTap: () {
+              _deleteTradeDialog(t);
+            },
+            child: Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(Icons.delete_outline, color: Colors.grey, size: 20),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildGroups() {
+    final List<Widget> out = [];
+    if (trades.isEmpty) {
+      out.add(
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(25),
+          decoration: BoxDecoration(
+            color: kLight,
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: Column(
+            children: [
+              Icon(Icons.menu, color: Colors.green, size: 45),
+              SizedBox(height: 15),
+              Text(
+                'No trades recorded yet',
+                style: TextStyle(color: Colors.black, fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              SizedBox(height: 8),
+              Text(
+                'Your recorded trades will appear here.',
+                style: TextStyle(color: Colors.black54),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+      return out;
+    }
+
+    final List<Trade> list = [];
+    for (final t in trades) {
+      if (_matches(t)) {
+        list.add(t);
+      }
+    }
+    if (list.isEmpty) {
+      out.add(
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(25),
+          decoration: BoxDecoration(
+            color: kLight,
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: Text(
+            'No trades match this filter',
+            style: TextStyle(color: Colors.black54),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+      return out;
+    }
+
+    final now = DateTime.now();
+    int prevMonthKey = -1;
+    int i = 0;
+    while (i < list.length) {
+      final d0 = DateTime.fromMillisecondsSinceEpoch(list[i].time);
+      final int wk = _weekOf(d0);
+      final int key = d0.year * 10000 + d0.month * 100 + wk;
+      final List<Trade> group = [];
+      while (i < list.length) {
+        final d1 = DateTime.fromMillisecondsSinceEpoch(list[i].time);
+        final int k1 = d1.year * 10000 + d1.month * 100 + _weekOf(d1);
+        if (k1 != key) {
+          break;
+        }
+        group.add(list[i]);
+        i = i + 1;
+      }
+
+      int openN = 0;
+      for (final t in group) {
+        if (t.status == 'Open') {
+          openN = openN + 1;
+        }
+      }
+      final bool thisWeek = d0.year == now.year && d0.month == now.month && wk == _weekOf(now);
+      final int monthKey = d0.year * 100 + d0.month;
+      final bool showMonth = monthKey != prevMonthKey;
+      prevMonthKey = monthKey;
+
+      String head = 'Week $wk';
+      if (thisWeek) {
+        head = head + ' · This week';
+      }
+      head = head + ' · ${group.length} ' + (group.length == 1 ? 'trade' : 'trades');
+      if (openN > 0) {
+        head = head + ' · $openN open';
+      }
+      final String monthLabel = '${monthNames[d0.month - 1].toUpperCase()} ${d0.year}';
+
+      out.add(
+        Container(
+          width: double.infinity,
+          margin: EdgeInsets.only(bottom: 12),
+          padding: EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.grey),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              showMonth
+                  ? Padding(
+                      padding: EdgeInsets.only(left: 4, bottom: 8),
+                      child: Text(
+                        monthLabel,
+                        style: TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    )
+                  : SizedBox(height: 0),
+              Padding(
+                padding: EdgeInsets.only(left: 4, bottom: 10),
+                child: Text(head, style: TextStyle(fontSize: 13)),
+              ),
+              for (final t in group) _tradeCard(t),
+            ],
+          ),
+        ),
+      );
+    }
+    return out;
+  }
+
+  Widget _dialogChip(String label, bool selected, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? Colors.green : kLight,
+          border: Border.all(color: selected ? Colors.green : Colors.black54),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(label, style: TextStyle(color: Colors.black)),
+      ),
+    );
+  }
+
+  void _closeTradeDialog(Trade t) {
+    String res = 'Win';
+    int amt = 100;
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx2, setD) {
+            return AlertDialog(
+              backgroundColor: kLight,
+              title: Text('Close trade #${t.id}', style: TextStyle(color: Colors.black)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Result', style: TextStyle(color: Colors.black54)),
+                  SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _dialogChip('Win', res == 'Win', () {
+                        setD(() {
+                          res = 'Win';
+                        });
+                      }),
+                      SizedBox(width: 8),
+                      _dialogChip('Loss', res == 'Loss', () {
+                        setD(() {
+                          res = 'Loss';
+                        });
+                      }),
+                    ],
+                  ),
+                  SizedBox(height: 16),
+                  Text('Amount', style: TextStyle(color: Colors.black54)),
+                  SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _dialogChip('\$50', amt == 50, () {
+                        setD(() {
+                          amt = 50;
+                        });
+                      }),
+                      _dialogChip('\$100', amt == 100, () {
+                        setD(() {
+                          amt = 100;
+                        });
+                      }),
+                      _dialogChip('\$250', amt == 250, () {
+                        setD(() {
+                          amt = 250;
+                        });
+                      }),
+                      _dialogChip('\$500', amt == 500, () {
+                        setD(() {
+                          amt = 500;
+                        });
+                      }),
+                    ],
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                  },
+                  child: Text('Cancel', style: TextStyle(color: Colors.black54)),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      t.status = res;
+                      t.amount = amt;
+                      _recalc();
+                    });
+                    _saveAll();
+                    Navigator.pop(ctx);
+                  },
+                  child: Text('Save', style: TextStyle(color: Colors.green)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _deleteTradeDialog(Trade t) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: kLight,
+          title: Text('Delete trade #${t.id}?', style: TextStyle(color: Colors.black)),
+          content: Text('This cannot be undone.', style: TextStyle(color: Colors.black54)),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+              },
+              child: Text('Cancel', style: TextStyle(color: Colors.black54)),
+            ),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  trades.remove(t);
+                  _recalc();
+                });
+                _saveAll();
+                Navigator.pop(ctx);
+              },
+              child: Text('Delete', style: TextStyle(color: Colors.red)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+    @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
+    return Theme(
+      data: ThemeData.dark(),
+      child: Scaffold(
+      backgroundColor: Colors.black,
 
       appBar: AppBar(
-        backgroundColor: Colors.black87,
+        backgroundColor: kLight,
         toolbarHeight: 100,
         title: Text(
           'ForexITP',
@@ -174,18 +745,18 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.green,
-              foregroundColor: Colors.white,
+              foregroundColor: Colors.black,
               minimumSize: Size(0, 40),
             ),
           ),
         ],
       ),
 
-      // ADD CHALLENGE FORM (black screen)
+      // ADD CHALLENGE FORM
 
       body: showAddForm
           ? Container(
-              color: Colors.black,
+              color: kLight,
               width: double.infinity,
               height: double.infinity,
               child: SingleChildScrollView(
@@ -208,7 +779,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     ),
                     SizedBox(height: 20),
 
-                    Text('Challenge name', style: TextStyle(color: Colors.white)),
+                    Text('Challenge name', style: TextStyle(color: Colors.black)),
                     SizedBox(height: 8),
                     Row(
                       children: [
@@ -221,8 +792,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: name == 'Phase 1' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Phase 1', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: name == 'Phase 1' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('Phase 1', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -236,8 +807,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: name == 'Phase 2' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Phase 2', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: name == 'Phase 2' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('Phase 2', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -251,8 +822,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: name == 'Funded Account' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Funded', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: name == 'Funded Account' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('Funded', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -273,8 +844,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: firm == 'FTMO' ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('FTMO', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: firm == 'FTMO' ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('FTMO', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -288,8 +859,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: firm == 'FundedNext' ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('FundedNext', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: firm == 'FundedNext' ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('FundedNext', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -303,15 +874,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: firm == 'Other' ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Other', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: firm == 'Other' ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('Other', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
                       ],
                     ),
                     SizedBox(height: 16),
-                                                            Text('Account size', style: TextStyle(color: Colors.white)),
+                                        Text('Account size', style: TextStyle(color: Colors.black)),
                     SizedBox(height: 8),
                     Row(
                       children: [
@@ -328,8 +899,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: accountSize == '5000' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('5K', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: accountSize == '5000' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('5K', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -347,8 +918,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: accountSize == '10000' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('10K', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: accountSize == '10000' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('10K', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -366,8 +937,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: accountSize == '25000' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('25K', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: accountSize == '25000' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('25K', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -385,8 +956,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: accountSize == '50000' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('50K', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: accountSize == '50000' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('50K', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -404,8 +975,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: accountSize == '100000' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('100K', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: accountSize == '100000' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('100K', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -427,8 +998,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: targetPct == 5 ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('5%', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: targetPct == 5 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('5%', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -443,8 +1014,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: targetPct == 8 ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('8%', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: targetPct == 8 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('8%', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -459,15 +1030,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: targetPct == 10 ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('10%', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: targetPct == 10 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('10%', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
                       ],
                     ),
                     SizedBox(height: 16),
-                                                            Text('Daily drawdown', style: TextStyle(color: Colors.white)),
+                                        Text('Daily drawdown', style: TextStyle(color: Colors.black)),
                     SizedBox(height: 8),
                     Row(
                       children: [
@@ -481,8 +1052,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: dailyPct == 3 ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('3%', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: dailyPct == 3 ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('3%', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -497,8 +1068,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: dailyPct == 4 ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('4%', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: dailyPct == 4 ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('4%', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -513,8 +1084,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: dailyPct == 5 ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('5%', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: dailyPct == 5 ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('5%', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -536,8 +1107,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: maxPct == 8 ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('8%', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: maxPct == 8 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('8%', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -552,8 +1123,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: maxPct == 10 ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('10%', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: maxPct == 10 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('10%', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -568,8 +1139,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: maxPct == 12 ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('12%', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: maxPct == 12 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('12%', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -577,7 +1148,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     ),
                     SizedBox(height: 16),
 
-                    Text('Start date', style: TextStyle(color: Colors.white)),
+                    Text('Start date', style: TextStyle(color: Colors.black)),
                     SizedBox(height: 8),
                     Row(
                       children: [
@@ -590,8 +1161,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: startDate == 'Today' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Today', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: startDate == 'Today' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('Today', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -605,8 +1176,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: startDate == 'Tomorrow' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Tomorrow', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: startDate == 'Tomorrow' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('Tomorrow', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
@@ -620,19 +1191,20 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             child: Container(
                               padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: startDate == 'Next week' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                              child: Center(child: Text('Next week', style: TextStyle(color: Colors.white, fontSize: 12))),
+                              decoration: BoxDecoration(color: startDate == 'Next week' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                              child: Center(child: Text('Next week', style: TextStyle(color: Colors.black, fontSize: 12))),
                             ),
                           ),
                         ),
                       ],
                     ),
                     SizedBox(height: 20),
-                                        Container(
+
+                    Container(
                       width: double.infinity,
                       padding: EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Colors.black,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Column(
@@ -644,7 +1216,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text('Target', style: TextStyle(color: Colors.grey)),
-                              Text('\$$targetAmount', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                              Text('\$${targetAmount.toStringAsFixed(0)}', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
                             ],
                           ),
                           SizedBox(height: 4),
@@ -652,7 +1224,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text('Daily loss limit', style: TextStyle(color: Colors.grey)),
-                              Text('\$$dailyAmount', style: TextStyle(color: Colors.black)),
+                              Text('\$${dailyAmount.toStringAsFixed(0)}', style: TextStyle(color: kLight)),
                             ],
                           ),
                           SizedBox(height: 4),
@@ -660,7 +1232,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text('Max loss limit', style: TextStyle(color: Colors.grey)),
-                              Text('\$$maxAmount', style: TextStyle(color: Colors.black)),
+                              Text('\$${maxAmount.toStringAsFixed(0)}', style: TextStyle(color: kLight)),
                             ],
                           ),
                         ],
@@ -684,34 +1256,23 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                           savedDailyAmount = '$dailyInt';
                           savedMaxAmount = '$maxInt';
 
-                          totalTrades = 0;
-                          wins = 0;
-                          winRate = 0;
-                          totalPL = 0;
-                          plAbs = 0;
-                          plText = '\$0';
-                          trade1 = '';
-                          trade2 = '';
-                          trade3 = '';
-                          trade1Win = true;
-                          trade2Win = true;
-                          trade3Win = true;
-
-                          currentBalance = sizeInt;
-                          progressPct = 0;
-                          lossNow = 0;
-                          remaining = targetInt;
-                          statusLevel = targetInt == 0 ? 0 : 1;
-                          statusText = targetInt == 0 ? 'Choose an account size and profit target' : 'On track';
+                          trades = [];
+                          nextTradeId = 1;
+                          filter = 'All';
+                          weekFilter = 0;
+                          _recalc();
+                          if (targetInt == 0) {
+                            statusText = 'Choose an account size and profit target';
+                          }
 
                           showAddForm = false;
                           _selectedIndex = 1;
                         });
-                        _saveAll(); // NEW
+                        _saveAll();
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
+                        foregroundColor: Colors.black,
                         minimumSize: Size(double.infinity, 50),
                       ),
                       child: Text('Save challenge'),
@@ -728,11 +1289,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         width: double.infinity,
                         padding: EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.white),
+                          border: Border.all(color: Colors.black),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Center(
-                          child: Text('Cancel', style: TextStyle(color: Colors.white)),
+                          child: Text('Cancel', style: TextStyle(color: Colors.black)),
                         ),
                       ),
                     ),
@@ -741,11 +1302,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 ),
               ),
             )
-                      // ADD TRADE FORM (black screen)
+
+          // ADD TRADE FORM
 
           : showTradeForm
               ? Container(
-                  color: Colors.black,
+                  color: kLight,
                   width: double.infinity,
                   height: double.infinity,
                   child: SingleChildScrollView(
@@ -768,7 +1330,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         ),
                         SizedBox(height: 20),
 
-                        Text('Pair', style: TextStyle(color: Colors.white)),
+                        Text('Pair', style: TextStyle(color: Colors.black)),
                         SizedBox(height: 8),
                         Row(
                           children: [
@@ -781,8 +1343,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 },
                                 child: Container(
                                   padding: EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: pair == 'EUR/USD' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('EUR/USD', style: TextStyle(color: Colors.white, fontSize: 11))),
+                                  decoration: BoxDecoration(color: pair == 'EUR/USD' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                                  child: Center(child: Text('EUR/USD', style: TextStyle(color: Colors.black, fontSize: 11))),
                                 ),
                               ),
                             ),
@@ -796,8 +1358,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 },
                                 child: Container(
                                   padding: EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: pair == 'GBP/USD' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('GBP/USD', style: TextStyle(color: Colors.white, fontSize: 11))),
+                                  decoration: BoxDecoration(color: pair == 'GBP/USD' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                                  child: Center(child: Text('GBP/USD', style: TextStyle(color: Colors.black, fontSize: 11))),
                                 ),
                               ),
                             ),
@@ -811,8 +1373,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 },
                                 child: Container(
                                   padding: EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: pair == 'XAU/USD' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('XAU/USD', style: TextStyle(color: Colors.white, fontSize: 11))),
+                                  decoration: BoxDecoration(color: pair == 'XAU/USD' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                                  child: Center(child: Text('XAU/USD', style: TextStyle(color: Colors.black, fontSize: 11))),
                                 ),
                               ),
                             ),
@@ -826,8 +1388,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 },
                                 child: Container(
                                   padding: EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: pair == 'USD/JPY' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('USD/JPY', style: TextStyle(color: Colors.white, fontSize: 11))),
+                                  decoration: BoxDecoration(color: pair == 'USD/JPY' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                                  child: Center(child: Text('USD/JPY', style: TextStyle(color: Colors.black, fontSize: 11))),
                                 ),
                               ),
                             ),
@@ -847,8 +1409,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 },
                                 child: Container(
                                   padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: direction == 'Buy' ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('Buy', style: TextStyle(color: Colors.white))),
+                                  decoration: BoxDecoration(color: direction == 'Buy' ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                                  child: Center(child: Text('Buy', style: TextStyle(color: Colors.black))),
                                 ),
                               ),
                             ),
@@ -862,8 +1424,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 },
                                 child: Container(
                                   padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: direction == 'Sell' ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('Sell', style: TextStyle(color: Colors.white))),
+                                  decoration: BoxDecoration(color: direction == 'Sell' ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                                  child: Center(child: Text('Sell', style: TextStyle(color: Colors.black))),
                                 ),
                               ),
                             ),
@@ -871,7 +1433,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         ),
                         SizedBox(height: 16),
 
-                        Text('Result', style: TextStyle(color: Colors.white)),
+                        Text('Result', style: TextStyle(color: Colors.black)),
                         SizedBox(height: 8),
                         Row(
                           children: [
@@ -884,8 +1446,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 },
                                 child: Container(
                                   padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: result == 'Win' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('Win', style: TextStyle(color: Colors.white))),
+                                  decoration: BoxDecoration(color: result == 'Win' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                                  child: Center(child: Text('Win', style: TextStyle(color: Colors.black))),
                                 ),
                               ),
                             ),
@@ -899,8 +1461,23 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 },
                                 child: Container(
                                   padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: result == 'Loss' ? Colors.green : Colors.black, border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('Loss', style: TextStyle(color: Colors.white))),
+                                  decoration: BoxDecoration(color: result == 'Loss' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                                  child: Center(child: Text('Loss', style: TextStyle(color: Colors.black))),
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    result = 'Open';
+                                  });
+                                },
+                                child: Container(
+                                  padding: EdgeInsets.all(12),
+                                  decoration: BoxDecoration(color: result == 'Open' ? Colors.green : kLight, border: Border.all(color: Colors.black), borderRadius: BorderRadius.circular(8)),
+                                  child: Center(child: Text('Open', style: TextStyle(color: Colors.black))),
                                 ),
                               ),
                             ),
@@ -910,76 +1487,81 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
 
                         Text('Amount', style: TextStyle(color: Colors.green)),
                         SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    amount = 50;
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: amount == 50 ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('\$50', style: TextStyle(color: Colors.white))),
-                                ),
+                        result == 'Open'
+                            ? Text(
+                                'The amount is added when you close the trade.',
+                                style: TextStyle(color: Colors.black54),
+                              )
+                            : Row(
+                                children: [
+                                  Expanded(
+                                    child: InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          amount = 50;
+                                        });
+                                      },
+                                      child: Container(
+                                        padding: EdgeInsets.all(12),
+                                        decoration: BoxDecoration(color: amount == 50 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                                        child: Center(child: Text('\$50', style: TextStyle(color: Colors.black))),
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(width: 6),
+                                  Expanded(
+                                    child: InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          amount = 100;
+                                        });
+                                      },
+                                      child: Container(
+                                        padding: EdgeInsets.all(12),
+                                        decoration: BoxDecoration(color: amount == 100 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                                        child: Center(child: Text('\$100', style: TextStyle(color: Colors.black))),
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(width: 6),
+                                  Expanded(
+                                    child: InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          amount = 250;
+                                        });
+                                      },
+                                      child: Container(
+                                        padding: EdgeInsets.all(12),
+                                        decoration: BoxDecoration(color: amount == 250 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                                        child: Center(child: Text('\$250', style: TextStyle(color: Colors.black))),
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(width: 6),
+                                  Expanded(
+                                    child: InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          amount = 500;
+                                        });
+                                      },
+                                      child: Container(
+                                        padding: EdgeInsets.all(12),
+                                        decoration: BoxDecoration(color: amount == 500 ? Colors.green : kLight, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
+                                        child: Center(child: Text('\$500', style: TextStyle(color: Colors.black))),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            SizedBox(width: 6),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    amount = 100;
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: amount == 100 ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('\$100', style: TextStyle(color: Colors.white))),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 6),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    amount = 250;
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: amount == 250 ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('\$250', style: TextStyle(color: Colors.white))),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 6),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    amount = 500;
-                                  });
-                                },
-                                child: Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: amount == 500 ? Colors.green : Colors.black, border: Border.all(color: Colors.green), borderRadius: BorderRadius.circular(8)),
-                                  child: Center(child: Text('\$500', style: TextStyle(color: Colors.white))),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
                         SizedBox(height: 20),
 
                         Container(
                           width: double.infinity,
                           padding: EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Colors.black,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(
@@ -991,7 +1573,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text('Pair', style: TextStyle(color: Colors.grey)),
-                                  Text(pair, style: TextStyle(color: Colors.black)),
+                                  Text(pair, style: TextStyle(color: kLight)),
                                 ],
                               ),
                               SizedBox(height: 4),
@@ -999,7 +1581,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text('Direction', style: TextStyle(color: Colors.grey)),
-                                  Text(direction, style: TextStyle(color: Colors.black)),
+                                  Text(direction, style: TextStyle(color: kLight)),
                                 ],
                               ),
                               SizedBox(height: 4),
@@ -1007,7 +1589,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text('Result', style: TextStyle(color: Colors.grey)),
-                                  Text(result, style: TextStyle(color: Colors.black)),
+                                  Text(result, style: TextStyle(color: kLight)),
                                 ],
                               ),
                               SizedBox(height: 4),
@@ -1016,9 +1598,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 children: [
                                   Text('Profit / Loss', style: TextStyle(color: Colors.grey)),
                                   Text(
-                                    result == 'Loss' ? '-\$$amount' : '+\$$amount',
+                                    result == 'Open' ? 'Open' : (result == 'Loss' ? '-\$$amount' : '+\$$amount'),
                                     style: TextStyle(
-                                      color: result == 'Loss' ? Colors.red : Colors.green,
+                                      color: result == 'Open' ? Colors.orange : (result == 'Loss' ? Colors.red : Colors.green),
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -1032,37 +1614,28 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         ElevatedButton(
                           onPressed: () {
                             setState(() {
-                              totalTrades = totalTrades + 1;
-                              wins = result == 'Win' ? wins + 1 : wins;
-                              totalPL = result == 'Win' ? totalPL + amount : totalPL - amount;
-                              plAbs = totalPL < 0 ? 0 - totalPL : totalPL;
-                              plText = totalPL < 0 ? '-\$$plAbs' : '\$$plAbs';
-                              winRate = wins * 100 ~/ totalTrades;
-
-                              trade3 = trade2;
-                              trade3Win = trade2Win;
-                              trade2 = trade1;
-                              trade2Win = trade1Win;
-                              trade1 = result == 'Win' ? '$pair  $direction  +\$$amount' : '$pair  $direction  -\$$amount';
-                              trade1Win = result == 'Win';
-
-                              currentBalance = sizeInt + totalPL;
-                              lossNow = totalPL < 0 ? 0 - totalPL : 0;
-                              remaining = targetInt - totalPL;
-                              remaining = remaining < 0 ? 0 : remaining;
-                              progressPct = targetInt == 0 ? 0 : (totalPL < 0 ? 0 : totalPL * 100 ~/ targetInt);
-                              progressPct = progressPct > 100 ? 100 : progressPct;
-                              statusLevel = targetInt == 0 ? 0 : (maxInt > 0 && lossNow >= maxInt ? 3 : (totalPL >= targetInt ? 4 : (maxInt > 0 && lossNow * 100 >= maxInt * 80 ? 2 : 1)));
-                              statusText = statusLevel == 0 ? 'Add a challenge to start tracking' : (statusLevel == 3 ? 'Max loss limit breached' : (statusLevel == 4 ? 'Profit target reached' : (statusLevel == 2 ? 'Close to max loss limit' : 'On track')));
+                              trades.insert(
+                                0,
+                                Trade(
+                                  id: nextTradeId,
+                                  pair: pair,
+                                  direction: direction,
+                                  status: result,
+                                  amount: result == 'Open' ? 0 : amount,
+                                  time: DateTime.now().millisecondsSinceEpoch,
+                                ),
+                              );
+                              nextTradeId = nextTradeId + 1;
+                              _recalc();
 
                               showTradeForm = false;
                               _selectedIndex = 3;
                             });
-                            _saveAll(); // NEW
+                            _saveAll();
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.green,
-                            foregroundColor: Colors.white,
+                            foregroundColor: Colors.black,
                             minimumSize: Size(double.infinity, 50),
                           ),
                           child: Text('Save trade'),
@@ -1079,11 +1652,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             width: double.infinity,
                             padding: EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              border: Border.all(color: Colors.white),
+                              border: Border.all(color: Colors.black),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Center(
-                              child: Text('Cancel', style: TextStyle(color: Colors.white)),
+                              child: Text('Cancel', style: TextStyle(color: Colors.black)),
                             ),
                           ),
                         ),
@@ -1092,7 +1665,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                     ),
                   ),
                 )
-                          // FIRST TAB: DASHBOARD
+
+          // FIRST TAB: DASHBOARD
 
           : _selectedIndex == 0
               ? SingleChildScrollView(
@@ -1122,7 +1696,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             child: Container(
                               padding: EdgeInsets.all(15),
                               decoration: BoxDecoration(
-                                color: Colors.black87,
+                                color: kLight,
                                 borderRadius: BorderRadius.circular(15),
                               ),
                               child: Column(
@@ -1130,12 +1704,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 children: [
                                   Icon(Icons.credit_card, color: Colors.green),
                                   SizedBox(height: 10),
-                                  Text('Balance', style: TextStyle(color: Colors.white70)),
+                                  Text('Balance', style: TextStyle(color: Colors.black54)),
                                   SizedBox(height: 5),
                                   Text(
                                     '\$$currentBalance',
                                     style: TextStyle(
-                                      color: Colors.white,
+                                      color: Colors.black,
                                       fontSize: 22,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -1149,7 +1723,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             child: Container(
                               padding: EdgeInsets.all(15),
                               decoration: BoxDecoration(
-                                color: Colors.black87,
+                                color: kLight,
                                 borderRadius: BorderRadius.circular(15),
                               ),
                               child: Column(
@@ -1162,7 +1736,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                     ],
                                   ),
                                   SizedBox(height: 10),
-                                  Text('Profit / Loss', style: TextStyle(color: Colors.white70)),
+                                  Text('Profit / Loss', style: TextStyle(color: Colors.black54)),
                                   SizedBox(height: 5),
                                   Text(
                                     plText,
@@ -1186,7 +1760,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             child: Container(
                               padding: EdgeInsets.all(15),
                               decoration: BoxDecoration(
-                                color: Colors.black87,
+                                color: kLight,
                                 borderRadius: BorderRadius.circular(15),
                               ),
                               child: Column(
@@ -1194,12 +1768,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 children: [
                                   Icon(Icons.security, color: Colors.green),
                                   SizedBox(height: 10),
-                                  Text('Win Rate', style: TextStyle(color: Colors.white70)),
+                                  Text('Win Rate', style: TextStyle(color: Colors.black54)),
                                   SizedBox(height: 5),
                                   Text(
                                     '$winRate%',
                                     style: TextStyle(
-                                      color: Colors.white,
+                                      color: Colors.black,
                                       fontSize: 22,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -1213,7 +1787,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             child: Container(
                               padding: EdgeInsets.all(15),
                               decoration: BoxDecoration(
-                                color: Colors.black87,
+                                color: kLight,
                                 borderRadius: BorderRadius.circular(15),
                               ),
                               child: Column(
@@ -1221,12 +1795,72 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 children: [
                                   Icon(Icons.work, color: Colors.green),
                                   SizedBox(height: 10),
-                                  Text('Total Trades', style: TextStyle(color: Colors.white70)),
+                                  Text('Total Trades', style: TextStyle(color: Colors.black54)),
                                   SizedBox(height: 5),
                                   Text(
                                     '$totalTrades',
                                     style: TextStyle(
-                                      color: Colors.white,
+                                      color: Colors.black,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      SizedBox(height: 15),
+
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              padding: EdgeInsets.all(15),
+                              decoration: BoxDecoration(
+                                color: kLight,
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(Icons.timelapse, color: Colors.orange),
+                                  SizedBox(height: 10),
+                                  Text('Open Trades', style: TextStyle(color: Colors.black54)),
+                                  SizedBox(height: 5),
+                                  Text(
+                                    '$openCount',
+                                    style: TextStyle(
+                                      color: Colors.black,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Container(
+                              padding: EdgeInsets.all(15),
+                              decoration: BoxDecoration(
+                                color: kLight,
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(Icons.check_circle_outline, color: Colors.green),
+                                  SizedBox(height: 10),
+                                  Text('Closed Trades', style: TextStyle(color: Colors.black54)),
+                                  SizedBox(height: 5),
+                                  Text(
+                                    '${totalTrades - openCount}',
+                                    style: TextStyle(
+                                      color: Colors.black,
                                       fontSize: 22,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -1250,20 +1884,21 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                         height: 160,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: Colors.black87,
+                          color: kLight,
                           borderRadius: BorderRadius.circular(15),
                         ),
                         child: Center(
                           child: Text(
                             'Performance chart will appear here',
-                            style: TextStyle(color: Colors.white70),
+                            style: TextStyle(color: Colors.black54),
                           ),
                         ),
                       ),
                     ],
                   ),
                 )
-                              // SECOND TAB: CHALLENGE
+
+              // SECOND TAB: CHALLENGE
 
               : _selectedIndex == 1
                   ? SingleChildScrollView(
@@ -1286,7 +1921,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             width: double.infinity,
                             padding: EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: Colors.black87,
+                              color: kLight,
                               border: Border.all(
                                 color: statusLevel == 3 ? Colors.red : (statusLevel == 2 ? Colors.orange : (statusLevel == 0 ? Colors.grey : Colors.green)),
                                 width: 2,
@@ -1319,13 +1954,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             width: double.infinity,
                             padding: EdgeInsets.all(18),
                             decoration: BoxDecoration(
-                              color: Colors.black87,
+                              color: kLight,
                               borderRadius: BorderRadius.circular(15),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Current Balance', style: TextStyle(color: Colors.white70)),
+                                Text('Current Balance', style: TextStyle(color: Colors.black54)),
                                 SizedBox(height: 8),
                                 Text(
                                   '\$$currentBalance',
@@ -1336,14 +1971,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                   ),
                                 ),
                                 SizedBox(height: 20),
-                                Text('Profit Target', style: TextStyle(color: Colors.white70)),
+                                Text('Profit Target', style: TextStyle(color: Colors.black54)),
                                 SizedBox(height: 8),
                                 Text(
                                   '\$$savedTargetAmount',
-                                  style: TextStyle(color: Colors.white, fontSize: 23),
+                                  style: TextStyle(color: Colors.black, fontSize: 23),
                                 ),
                                 SizedBox(height: 20),
-                                Text('Profit / Loss so far', style: TextStyle(color: Colors.white70)),
+                                Text('Profit / Loss so far', style: TextStyle(color: Colors.black54)),
                                 SizedBox(height: 8),
                                 Text(
                                   plText,
@@ -1353,14 +1988,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                   ),
                                 ),
                                 SizedBox(height: 20),
-                                Text('Remaining to target', style: TextStyle(color: Colors.white70)),
+                                Text('Remaining to target', style: TextStyle(color: Colors.black54)),
                                 SizedBox(height: 8),
                                 Text(
                                   '\$$remaining',
-                                  style: TextStyle(color: Colors.white, fontSize: 23),
+                                  style: TextStyle(color: Colors.black, fontSize: 23),
                                 ),
                                 SizedBox(height: 20),
-                                Text('Challenge Progress', style: TextStyle(color: Colors.white70)),
+                                Text('Challenge Progress', style: TextStyle(color: Colors.black54)),
                                 SizedBox(height: 10),
                                 LinearProgressIndicator(
                                   value: progressPct / 100,
@@ -1402,7 +2037,8 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                           ),
 
                           SizedBox(height: 15),
-                                                    ElevatedButton(
+
+                          ElevatedButton(
                             onPressed: () {
                               setState(() {
                                 name = '';
@@ -1421,14 +2057,16 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.green,
-                              foregroundColor: Colors.white,
+                              foregroundColor: Colors.black,
                               minimumSize: Size(double.infinity, 50),
                             ),
                             child: Text('Add Challenge'),
                           ),
                         ],
                       ),
-                    )                  // THIRD TAB: PROFILE
+                    )
+
+                  // THIRD TAB: PROFILE
 
                   : _selectedIndex == 2
                       ? Center(
@@ -1440,7 +2078,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 CircleAvatar(
                                   radius: 50,
                                   backgroundColor: Colors.green,
-                                  child: Icon(Icons.person, color: Colors.white, size: 55),
+                                  child: Icon(Icons.person, color: Colors.black, size: 55),
                                 ),
                                 SizedBox(height: 20),
                                 Text(
@@ -1483,8 +2121,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             ),
                           ),
                         )
-
-                      // FOURTH TAB: JOURNAL
+                              // FOURTH TAB: JOURNAL
 
                       : SingleChildScrollView(
                           padding: EdgeInsets.all(18),
@@ -1500,132 +2137,78 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 'Record and analyse your trades.',
                                 style: TextStyle(color: Colors.grey),
                               ),
-                              SizedBox(height: 25),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Trade History',
-                                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                                  ),
-                                  Icon(Icons.filter_list, color: Colors.green),
-                                ],
-                              ),
                               SizedBox(height: 20),
 
-                              totalTrades == 0
-                                  ? Container(
-                                      width: double.infinity,
-                                      padding: EdgeInsets.all(25),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black87,
-                                        borderRadius: BorderRadius.circular(15),
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Icon(Icons.menu, color: Colors.green, size: 45),
-                                          SizedBox(height: 15),
-                                          Text(
-                                            'No trades recorded yet',
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          SizedBox(height: 8),
-                                          Text(
-                                            'Your recorded trades will appear here.',
-                                            style: TextStyle(color: Colors.white70),
-                                            textAlign: TextAlign.center,
-                                          ),
-                                        ],
-                                      ),
-                                    )
-                                  : Column(
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  _filterChip('All'),
+                                  _filterChip('Open'),
+                                  _filterChip('Wins'),
+                                  _filterChip('Losses'),
+                                  _filterChip('Buy'),
+                                  _filterChip('Sell'),
+                                ],
+                              ),
+                              SizedBox(height: 16),
+
+                              Container(
+                                width: double.infinity,
+                                padding: EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: kLight,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Container(
-                                          width: double.infinity,
-                                          padding: EdgeInsets.all(16),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black87,
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                trade1Win ? Icons.arrow_upward : Icons.arrow_downward,
-                                                color: trade1Win ? Colors.green : Colors.red,
-                                              ),
-                                              SizedBox(width: 10),
-                                              Text(
-                                                trade1,
-                                                style: TextStyle(
-                                                  color: trade1Win ? Colors.green : Colors.red,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                        Text(
+                                          '${monthNames[DateTime.now().month - 1]} ${DateTime.now().year}',
+                                          style: TextStyle(color: Colors.black, fontSize: 17, fontWeight: FontWeight.bold),
                                         ),
                                         SizedBox(height: 10),
-                                        trade2 == ''
-                                            ? SizedBox(height: 0)
-                                            : Container(
-                                                width: double.infinity,
-                                                padding: EdgeInsets.all(16),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.black87,
-                                                  borderRadius: BorderRadius.circular(12),
-                                                ),
-                                                child: Row(
-                                                  children: [
-                                                    Icon(
-                                                      trade2Win ? Icons.arrow_upward : Icons.arrow_downward,
-                                                      color: trade2Win ? Colors.green : Colors.red,
-                                                    ),
-                                                    SizedBox(width: 10),
-                                                    Text(
-                                                      trade2,
-                                                      style: TextStyle(
-                                                        color: trade2Win ? Colors.green : Colors.red,
-                                                        fontWeight: FontWeight.bold,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                        SizedBox(height: 10),
-                                        trade3 == ''
-                                            ? SizedBox(height: 0)
-                                            : Container(
-                                                width: double.infinity,
-                                                padding: EdgeInsets.all(16),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.black87,
-                                                  borderRadius: BorderRadius.circular(12),
-                                                ),
-                                                child: Row(
-                                                  children: [
-                                                    Icon(
-                                                      trade3Win ? Icons.arrow_upward : Icons.arrow_downward,
-                                                      color: trade3Win ? Colors.green : Colors.red,
-                                                    ),
-                                                    SizedBox(width: 10),
-                                                    Text(
-                                                      trade3,
-                                                      style: TextStyle(
-                                                        color: trade3Win ? Colors.green : Colors.red,
-                                                        fontWeight: FontWeight.bold,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
+                                        Row(
+                                          children: [
+                                            _weekButton(1),
+                                            _weekButton(2),
+                                            _weekButton(3),
+                                            _weekButton(4),
+                                            _weekButton(5),
+                                          ],
+                                        ),
                                       ],
                                     ),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        Text(
+                                          _monthPLText(),
+                                          style: TextStyle(
+                                            color: _monthPL() < 0 ? Colors.red : Colors.green,
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        SizedBox(height: 4),
+                                        Text(
+                                          _monthCountText(),
+                                          style: TextStyle(color: Colors.black54, fontSize: 12),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(height: 16),
 
-                              SizedBox(height: 25),
+                              ..._buildGroups(),
+
+                              SizedBox(height: 10),
                               ElevatedButton.icon(
                                 onPressed: () {
                                   setState(() {
@@ -1640,10 +2223,11 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                                 label: Text('Add New Trade'),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.green,
-                                  foregroundColor: Colors.white,
+                                  foregroundColor: Colors.black,
                                   minimumSize: Size(double.infinity, 50),
                                 ),
                               ),
+                              SizedBox(height: 20),
                             ],
                           ),
                         ),
@@ -1651,13 +2235,13 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
       // BOTTOM NAVIGATION BAR
 
       bottomNavigationBar: Container(
-        color: Colors.black,
+        color: kLight,
         padding: EdgeInsets.all(10),
         child: Container(
           width: double.infinity,
           height: 45,
           decoration: BoxDecoration(
-            color: Color(0xFF2A2A2A),
+            color: Color(0xFFD6D6D6),
             borderRadius: BorderRadius.circular(30),
           ),
           child: Row(
@@ -1682,12 +2266,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       children: [
                         Icon(
                           Icons.home,
-                          color: _selectedIndex == 0 ? Colors.white : Colors.green,
+                          color: _selectedIndex == 0 ? Colors.black : Colors.green,
                         ),
                         Text(
                           'Dashboard',
                           style: TextStyle(
-                            color: _selectedIndex == 0 ? Colors.white : Colors.green,
+                            color: _selectedIndex == 0 ? Colors.black : Colors.green,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -1717,12 +2301,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       children: [
                         Icon(
                           Icons.security,
-                          color: _selectedIndex == 1 ? Colors.white : Colors.green,
+                          color: _selectedIndex == 1 ? Colors.black : Colors.green,
                         ),
                         Text(
                           'Challenge',
                           style: TextStyle(
-                            color: _selectedIndex == 1 ? Colors.white : Colors.green,
+                            color: _selectedIndex == 1 ? Colors.black : Colors.green,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -1752,12 +2336,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       children: [
                         Icon(
                           Icons.book,
-                          color: _selectedIndex == 3 ? Colors.white : Colors.green,
+                          color: _selectedIndex == 3 ? Colors.black : Colors.green,
                         ),
                         Text(
                           'Journal',
                           style: TextStyle(
-                            color: _selectedIndex == 3 ? Colors.white : Colors.green,
+                            color: _selectedIndex == 3 ? Colors.black : Colors.green,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -1787,12 +2371,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                       children: [
                         Icon(
                           Icons.person,
-                          color: _selectedIndex == 2 ? Colors.white : Colors.green,
+                          color: _selectedIndex == 2 ? Colors.black : Colors.green,
                         ),
                         Text(
                           'Profile',
                           style: TextStyle(
-                            color: _selectedIndex == 2 ? Colors.white : Colors.green,
+                            color: _selectedIndex == 2 ? Colors.black : Colors.green,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -1805,6 +2389,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
