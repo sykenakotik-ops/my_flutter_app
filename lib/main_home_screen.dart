@@ -553,7 +553,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           margin: EdgeInsets.only(bottom: 12),
           padding: EdgeInsets.all(12),
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey),
+            border: Border.all(color: Colors.blackp),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
