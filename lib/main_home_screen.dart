@@ -186,14 +186,14 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         totalPL = totalPL - t.amount;
       }
     }
-    winRate = closed == 0 ? 0 : wins * 100 \~/ closed;
+    winRate = closed == 0 ? 0 : wins * 100 ~/ closed;
     plAbs = totalPL < 0 ? 0 - totalPL : totalPL;
     plText = totalPL < 0 ? '-\\[ plAbs' : '\ \]plAbs';
     currentBalance = sizeInt + totalPL;
     lossNow = totalPL < 0 ? 0 - totalPL : 0;
     remaining = targetInt - totalPL;
     remaining = remaining < 0 ? 0 : remaining;
-    progressPct = targetInt == 0 ? 0 : (totalPL < 0 ? 0 : totalPL * 100 \~/ targetInt);
+    progressPct = targetInt == 0 ? 0 : (totalPL < 0 ? 0 : totalPL * 100 ~/ targetInt);
     progressPct = progressPct > 100 ? 100 : progressPct;
     statusLevel = targetInt == 0 ? 0 : (maxInt > 0 && lossNow >= maxInt ? 3 : (totalPL >= targetInt ? 4 : (maxInt > 0 && lossNow * 100 >= maxInt * 80 ? 2 : 1)));
     statusText = statusLevel == 0 ? 'Add a challenge to start tracking' : (statusLevel == 3 ? 'Max loss limit breached' : (statusLevel == 4 ? 'Profit target reached' : (statusLevel == 2 ? 'Close to max loss limit' : 'On track')));
@@ -209,7 +209,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   }
 
   int _weekOf(DateTime d) {
-    return ((d.day - 1) \~/ 7) + 1;
+    return ((d.day - 1) ~/ 7) + 1;
   }
   bool _matches(Trade t) {
     if (filter == 'Open' && t.status != 'Open') return false;
@@ -1243,10 +1243,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                             savedFirm = firm;
                             savedStartDate = startDate == '' ? '-' : startDate;
 
-                            sizeInt = sizeNum \~/ 1;
-                            targetInt = (sizeNum * targetPct) \~/ 100;
-                            dailyInt = (sizeNum * dailyPct) \~/ 100;
-                            maxInt = (sizeNum * maxPct) \~/ 100;
+                            sizeInt = sizeNum ~/ 1;
+                            targetInt = (sizeNum * targetPct) ~/ 100;
+                            dailyInt = (sizeNum * dailyPct) ~/ 100;
+                            maxInt = (sizeNum * maxPct) ~/ 100;
                             savedAccountSize = '$sizeInt';
                             savedTargetAmount = '$targetInt';
                             savedDailyAmount = '$dailyInt';
